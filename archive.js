@@ -1,4 +1,3 @@
-// Extension-origin IndexedDB. Never persist HTML, URLs, credentials or message history.
 (() => {
   let connection;
   function database() {

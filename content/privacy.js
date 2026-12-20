@@ -1,4 +1,3 @@
-// Only handle MAX Web's JSON notifications. Unknown frames pass through unchanged.
 (() => {
   const sockets = new WeakSet();
   const nativeSend = WebSocket.prototype.send;
@@ -51,7 +50,6 @@
     if (!text && !attachments.length) return;
     cache.delete(key);
     cache.set(key, record);
-    // Only confirmed deletions go to disk. Bound live previews to this tab.
     if (cache.size > 10000) cache.delete(cache.keys().next().value);
   }
 
@@ -59,7 +57,6 @@
     if (!enabled.has('antiDelete') || typeof event.data !== 'string') return;
     if (!/"opcode"\s*:\s*(49|64|66|67|128|140|142)\b/.test(event.data)) return;
     try {
-      // Preserve long numeric message IDs even on Chromium without JSON.parse context.
       const frame = JSON.parse(event.data.replace(/"(?:\\.|[^"\\])*"|(-?\d{16,})(?=\s*[,}\]])/g,
         (token, integer) => integer ? '"' + integer + '"' : token));
       const {opcode, payload:p, cmd, seq} = frame;
@@ -85,7 +82,7 @@
       } else if ([64, 67, 128].includes(opcode)) {
         remember(chat, p.message || p);
       }
-    } catch { /* Do not interfere with the site's own message handler. */ }
+    } catch {   }
   }
 
   WebSocket.prototype.send = function(data) {
@@ -113,7 +110,7 @@
             pending.set(seq, id(payload.chatId));
           }
         }
-      } catch { /* Not a supported status packet. */ }
+      } catch {   }
     }
     return nativeSend.call(this, data);
   };

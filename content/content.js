@@ -3919,8 +3919,6 @@
     const byPhoto = badgeImageDirectory.get(token);
     if (byPhoto) return badgeDirectory.get(byPhoto)?.aliases.has(key) ? byPhoto : '';
 
-    // MAX assigns a direct chat the XOR of its participants' IDs.
-    // A profile may also be opened above an unrelated chat.
     const chat = /^\/([1-9]\d{0,19})\/?$/.exec(location.pathname);
     if (chat && /^\d+$/.test(badgeViewerId)) {
       const peer = String(BigInt(chat[1]) ^ BigInt(badgeViewerId));
@@ -3952,7 +3950,6 @@
   }
 
   function profileCardAnchor(header) {
-    // Keep the cards in the same stack as MAX's phone field, above the media tabs.
     for (let node = header; node && node !== document.body; node = node.parentElement) {
       let previous = node;
       for (let next = node.nextElementSibling; next; next = next.nextElementSibling) {

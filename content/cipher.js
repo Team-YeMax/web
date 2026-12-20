@@ -1,4 +1,3 @@
-// YM1: PBKDF2 salt, GCM nonce, ciphertext with 128-bit tag (base64url).
 function createYeMaxCipher(keys) {
   const utf8 = new TextEncoder();
   const encode = bytes => btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/, '');

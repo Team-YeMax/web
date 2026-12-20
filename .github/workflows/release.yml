@@ -9,6 +9,8 @@ permissions:
   contents: read
 jobs:
   package:
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out event commit (SHA-256)
@@ -23,8 +25,10 @@ jobs:
           fi
           git checkout --detach "$GITHUB_SHA"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-      - run: |
+      - id: version
+        run: |
           version=$(node -p "require('./manifest.json').version")
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
           if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
             echo "Expected v$version"
             exit 1
@@ -37,7 +41,11 @@ jobs:
           name: extension
           path: yemax-browser.zip
   release:
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: github.event_name == 'push'
+    concurrency:
+      group: publish-${{ needs.package.outputs.tag }}
+    env:
+      TAG: ${{ needs.package.outputs.tag }}
     needs: package
     runs-on: ubuntu-latest
     permissions:
@@ -46,6 +54,14 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: extension
-      - env:
+      - name: Publish new version
+        env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" yemax-browser.zip --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG already exists. Skipping publication."
+            exit 0
+          fi
+          test -s yemax-browser.zip
+          gh release create "$TAG" yemax-browser.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --generate-notes

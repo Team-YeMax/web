@@ -121,7 +121,6 @@
       el.focus();
     };
     refresh();
-    // Keep the lock outside the editable content and out of the row layout.
     const button = bar;
     const anchor = getComputedStyle(host).position === 'static';
     if (anchor) host.classList.add('ym-lock-anchor');

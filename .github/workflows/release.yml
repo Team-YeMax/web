@@ -64,4 +64,4 @@ jobs:
             exit 0
           fi
           test -s yemax-browser.zip
-          gh release create "$TAG" yemax-browser.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --generate-notes
+          gh release create "$TAG" yemax-browser.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "YeMax Browser $TAG" --generate-notes

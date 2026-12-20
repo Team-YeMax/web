@@ -72,13 +72,13 @@
       fields.set(panel, {toggle,input,initial:input.value,enabled:toggle.checked});
       update();
     },
-    save(panel) {
+    async save(panel) {
       const f = fields.get(panel);
       if (!f || f.initial === f.input.value && f.enabled === f.toggle.checked) return;
       const keys = parse(f.input.value);
       const next = {enabled:f.toggle.checked && !!valid(keys),keys:valid(keys) ? keys : []};
       configure(next);
-      chrome.storage.local.set({[storageKey]:next}).catch(() => alert('YeMax не удалось сохранить ключи в Chrome.'));
+      await chrome.storage.local.set({[storageKey]:next});
     }
   };
 

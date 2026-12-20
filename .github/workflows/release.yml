@@ -1,0 +1,40 @@
+name: YeMax browser
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          version=$(node -p "require('./manifest.json').version")
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "Expected v$version"
+            exit 1
+          fi
+          for file in background.js archive.js content/*.js; do node --check "$file"; done
+          git archive --format=zip -o yemax-browser.zip HEAD manifest.json background.js archive.js content icons rules
+          unzip -t yemax-browser.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extension
+          path: yemax-browser.zip
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: extension
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" yemax-browser.zip --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes

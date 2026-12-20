@@ -1,0 +1,120 @@
+// Only handle MAX Web's JSON notifications. Unknown frames pass through unchanged.
+(() => {
+  const sockets = new WeakSet();
+  const nativeSend = WebSocket.prototype.send;
+  const activity = new Map([
+    ['TEXT', 'ghostTyping'], ['TYPING', 'ghostTyping'],
+    ['STICKER', 'ghostSticker'], ['STICKERS', 'ghostSticker'], ['CHOOSING_STICKER', 'ghostSticker'],
+    ['STICKER_CHOOSE', 'ghostSticker'], ['STICKER_CHOICE', 'ghostSticker'],
+    ['AUDIO', 'ghostAudio'], ['VOICE', 'ghostAudio'], ['RECORD_AUDIO', 'ghostAudio'],
+    ['AUDIO_RECORDING', 'ghostAudio'], ['AUDIO_MESSAGE', 'ghostAudio'], ['VOICE_MESSAGE', 'ghostAudio'],
+    ['RECORDING_AUDIO', 'ghostAudio'], ['AUDIO_MSG', 'ghostAudio'],
+    ['VIDEO_NOTE', 'ghostCircle'], ['VIDEO_MESSAGE', 'ghostCircle'], ['VIDEO_RECORDING', 'ghostCircle'],
+    ['RECORDING_VIDEO', 'ghostCircle'], ['VIDEO_MSG', 'ghostCircle'], ['VIDEO', 'ghostCircle'],
+    ['RECORD_VIDEO', 'ghostCircle'], ['ROUND_VIDEO', 'ghostCircle'], ['VIDEO_CIRCLE', 'ghostCircle']
+  ]);
+  let enabled = new Set();
+  const cache = new Map();
+  const historyRequests = new WeakMap();
+  const id = value => /^-?\d{1,20}$/.test(String(value)) ? String(value) : '';
+
+  function configure() {
+    enabled = new Set((document.documentElement?.getAttribute('data-yemax-privacy') || '').split(' '));
+    if (!enabled.has('antiDelete')) cache.clear();
+  }
+  document.addEventListener('yemax:privacy', configure);
+  document.addEventListener('yemax:clear-cache', () => cache.clear());
+  configure();
+
+  function removed(chat, mid, fallback) {
+    if (!chat || !mid) return;
+    const key = chat + '/' + mid;
+    const record = cache.get(key) || fallback;
+    cache.delete(key);
+    document.dispatchEvent(new CustomEvent('yemax:removed', {
+      detail: JSON.stringify({chat, mid, record})
+    }));
+  }
+
+  function remember(chat, msg) {
+    const mid = id(msg?.id);
+    if (!chat || !mid) return;
+    const key = chat + '/' + mid;
+    const text = typeof msg.text === 'string' ? msg.text : '';
+    const attachments = Array.isArray(msg.attaches) ? msg.attaches.map(a => a?._type).filter(t => /^[A-Z_]{1,40}$/.test(t)) : [];
+    const record = {text, attachments, sender:id(msg.sender), time:Number(msg.time)};
+    if (['REMOVED', 'DELETED'].includes(msg.status) || msg.deleted === true) {
+      removed(chat, mid, text ? record : null);
+      return;
+    }
+    if (!text && !attachments.length && msg.link?.type === 'FORWARD') attachments.push('FORWARD');
+    if (!text && !attachments.length) return;
+    cache.delete(key);
+    cache.set(key, record);
+    // Only confirmed deletions go to disk. Bound live previews to this tab.
+    if (cache.size > 10000) cache.delete(cache.keys().next().value);
+  }
+
+  function receive(event) {
+    if (!enabled.has('antiDelete') || typeof event.data !== 'string') return;
+    if (!/"opcode"\s*:\s*(49|64|66|67|128|140|142)\b/.test(event.data)) return;
+    try {
+      // Preserve long numeric message IDs even on Chromium without JSON.parse context.
+      const frame = JSON.parse(event.data.replace(/"(?:\\.|[^"\\])*"|(-?\d{16,})(?=\s*[,}\]])/g,
+        (token, integer) => integer ? '"' + integer + '"' : token));
+      const {opcode, payload:p, cmd, seq} = frame;
+      if (!p || (cmd !== 0 && cmd !== 1)) return;
+      const requests = historyRequests.get(this);
+      const chat = id(p.chatId ?? p.message?.chatId ?? (opcode === 49 ? requests?.get(seq) : null));
+      if (opcode === 49) requests?.delete(seq);
+      if (!chat) return;
+      if ([66, 140, 142].includes(opcode)) {
+        const ids = Array.isArray(p.messageIds) ? p.messageIds : [p.messageId ?? p.message?.id];
+        for (const mid of ids) removed(chat, id(mid));
+        if (opcode === 140 && id(p.fromMessageId) && id(p.toMessageId)) {
+          const start = BigInt(p.fromMessageId);
+          const end = BigInt(p.toMessageId);
+          for (const key of cache.keys()) {
+            if (!key.startsWith(chat + '/')) continue;
+            const mid = key.split('/')[1];
+            if (BigInt(mid) >= start && BigInt(mid) <= end) removed(chat, mid);
+          }
+        }
+      } else if (opcode === 49 && Array.isArray(p.messages)) {
+        for (const msg of p.messages) remember(chat, msg);
+      } else if ([64, 67, 128].includes(opcode)) {
+        remember(chat, p.message || p);
+      }
+    } catch { /* Do not interfere with the site's own message handler. */ }
+  }
+
+  WebSocket.prototype.send = function(data) {
+    if (!sockets.has(this)) {
+      if (!/^wss:\/\/(?:api|ws-api)\.(?:oneme|max)\.ru\/websocket(?:[/?]|$)/i.test(this.url)) {
+        return nativeSend.apply(this, arguments);
+      }
+      sockets.add(this);
+      historyRequests.set(this, new Map());
+      this.addEventListener('message', receive, true);
+    }
+    if (!enabled.size || enabled.has('')) return nativeSend.apply(this, arguments);
+    if (typeof data === 'string' && /"opcode"\s*:\s*(1|49|50|65)\b/.test(data)) {
+      try {
+        const {opcode, cmd, payload, seq} = JSON.parse(data);
+        if (cmd === 0 && payload) {
+          if (opcode === 50 && payload.type === 'READ_MESSAGE' && enabled.has('ghostRead')) return;
+          if (opcode === 65 && enabled.has(activity.get(payload.type))) return;
+          if (opcode === 1 && enabled.has('ghostOnline') && payload.interactive === true) {
+            data = data.replace(/"interactive"\s*:\s*true/, '"interactive":false');
+          }
+          if (opcode === 49 && enabled.has('antiDelete')) {
+            const pending = historyRequests.get(this);
+            if (pending.size >= 128) pending.delete(pending.keys().next().value);
+            pending.set(seq, id(payload.chatId));
+          }
+        }
+      } catch { /* Not a supported status packet. */ }
+    }
+    return nativeSend.call(this, data);
+  };
+})();

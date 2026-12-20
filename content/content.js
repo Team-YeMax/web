@@ -4810,7 +4810,7 @@
     document.removeEventListener('keydown', onPanelKeyDown, true);
     document.removeEventListener('pointerdown', onDocumentPointerDown, true);
     window.removeEventListener('resize', onWindowResize);
-    globalThis.yeMaxEncryption?.save(panelShadow);
+    const closingPanel = panelShadow;
     panelHost.remove();
     panelHost = null;
     panelShadow = null;
@@ -4822,6 +4822,9 @@
       }
     }
     panelReturnFocus = null;
+    Promise.resolve()
+      .then(() => globalThis.yeMaxEncryption?.save(closingPanel))
+      .catch(() => showToast('Не удалось сохранить настройки шифрования'));
   }
 
   function openPanel(triggerButton) {

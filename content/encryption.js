@@ -1,63 +1,18 @@
 (() => {
-  function createYeMaxCipher(keys) {
-    const utf8 = new TextEncoder();
-    const encode = bytes => btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/, '');
-    const decode = value => Uint8Array.from(atob(value.replaceAll('-','+').replaceAll('_','/')), c => c.charCodeAt(0));
-    const random = size => crypto.getRandomValues(new Uint8Array(size));
-    const salt = encode(random(16));
-    const derived = new Map();
-    async function derive(index, seed) {
-      const name = index + '.' + seed;
-      if (!derived.has(name)) {
-        if (derived.size >= 64) derived.delete(derived.keys().next().value);
-        const material = crypto.subtle.importKey('raw', utf8.encode(keys[index]), 'PBKDF2', false, ['deriveKey']);
-        derived.set(name, material.then(key => crypto.subtle.deriveKey({
-          name:'PBKDF2', hash:'SHA-256', iterations:600000, salt:decode(seed)
-        }, key, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt'])));
-      }
-      return derived.get(name);
-    }
-    function params(iv) {
-      return {name:'AES-GCM', iv, additionalData:utf8.encode('YeMax/YM1'), tagLength:128};
-    }
-    return {
-      async seal(text) {
-        const iv = random(12);
-        const bytes = utf8.encode(text);
-        if (!bytes.length || bytes.length > 3024) throw new RangeError();
-        const sealed = await crypto.subtle.encrypt(params(iv), await derive(0,salt), bytes);
-        return ['YM1',salt,encode(iv),encode(new Uint8Array(sealed))].join('.');
-      },
-      async open(packet) {
-        if (packet.length > 4096 || !/^YM1\.[\w-]{22}\.[\w-]{16}\.[\w-]{23,}$/.test(packet)) throw new Error('Invalid message');
-        const [,seed,nonce,body] = packet.split('.');
-        const data = decode(body);
-        if (encode(data) !== body || encode(decode(seed)) !== seed) throw new Error('Invalid encoding');
-        for (let i=0; i<keys.length; i++) {
-          const key = await derive(i,seed);
-          try {
-            const plain = await crypto.subtle.decrypt(params(decode(nonce)), key, data);
-            return new TextDecoder('utf-8',{fatal:true}).decode(plain);
-          } catch (error) {
-            if (error.name !== 'OperationError') throw error;
-          }
-        }
-        throw new Error('Authentication failed');
-      }
-    };
-  }
-
+  const createYeMaxCipher = globalThis.createYeMaxCipher;
+  delete globalThis.createYeMaxCipher;
   const storageKey = 'yeMaxEncryptionV1';
   const fallback = '@YeMaxMod';
-  const parse = text => [...new Set(text.split(/\r?\n/).map(line => line.trim()).filter(Boolean))];
-  const valid = keys => keys.length && keys.every(key => /^[\x20-\x7e]+$/.test(key));
+  const parse = text => [...new Set(text.split(/\r?\n/).filter(Boolean))];
+  const readable = keys => keys.length > 0 && keys.every(key => typeof key === 'string' && /^[\x20-\x7e]+$/.test(key));
+  const compatible = keys => keys.length <= 32 && keys.every(key => /^[!-~]{1,256}$/.test(key));
   const fields = new WeakMap();
   const locked = new Set();
   let config, cipher, editor, bar, busy = false;
   const route = () => location.pathname;
   function configure(value) {
     const keys = Array.isArray(value?.keys) ? value.keys : [fallback];
-    config = {enabled:!!value?.enabled && !!valid(keys), keys};
+    config = {enabled:!!value?.enabled && readable(keys), keys};
     cipher = config.enabled ? createYeMaxCipher(keys) : null;
     if (!cipher) locked.clear();
     schedule();
@@ -113,7 +68,7 @@
         const keys = parse(input.value);
         field.querySelector('p').textContent = !toggle.checked ? '' :
           !keys.length ? 'Без ключа шифрование отключится при закрытии настроек.' :
-          !valid(keys) ? 'Используйте латиницу, цифры и спецсимволы.' :
+          !compatible(keys) ? 'Для отправки укажите до 32 ключей по 1–256 печатных ASCII-символов без пробелов. Неверный список не сохранится.' :
           keys.includes(fallback) ? 'Ключ @YeMaxMod общедоступен. Замените его своим секретным ключом.' : '';
       }
       input.oninput = toggle.onchange = update;
@@ -124,7 +79,10 @@
       const f = fields.get(panel);
       if (!f || f.initial === f.input.value && f.enabled === f.toggle.checked) return;
       const keys = parse(f.input.value);
-      const next = {enabled:f.toggle.checked && !!valid(keys),keys:valid(keys) ? keys : []};
+      if (!compatible(keys) && f.initial !== f.input.value) {
+        throw new Error('Invalid encryption key format');
+      }
+      const next = {enabled:f.toggle.checked && readable(keys), keys};
       configure(next);
       await chrome.storage.local.set({[storageKey]:next});
     }
@@ -249,6 +207,10 @@
     busy = true;
     bar?.setAttribute('aria-busy','true');
     try {
+      if (!compatible(config.keys)) {
+        alert('Отправка остановлена. Проверьте формат ключей в настройках шифрования.');
+        return;
+      }
       const packet = await current.seal(text);
       if (!matches() || read(el) !== text) return;
       replaceText(el,packet);

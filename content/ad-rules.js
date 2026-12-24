@@ -1,8 +1,6 @@
 globalThis.YEMENYU_AD_RULES = {
-  selectors: [
-    '[class~="promotedPost"]'
-  ],
+  selectors: ['[class~="promotedPost"]'],
   findAds() {
     return [];
-  }
+  },
 };

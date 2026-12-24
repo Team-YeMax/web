@@ -9,20 +9,30 @@ globalThis.createYeMaxCipher = function createYeMaxCipher(keys) {
   const passwords = [...keys];
 
   function encode(bytes) {
-    return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+    return btoa(String.fromCharCode(...bytes))
+      .replaceAll('+', '-')
+      .replaceAll('/', '_')
+      .replace(/=+$/, '');
   }
 
   function decode(value) {
-    const bytes = Uint8Array.from(atob(value.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0));
+    const bytes = Uint8Array.from(atob(value.replaceAll('-', '+').replaceAll('_', '/')), (c) =>
+      c.charCodeAt(0)
+    );
     if (encode(bytes) !== value) throw new Error('Invalid encoding');
     return bytes;
   }
 
   async function stretch(index, salt, algorithm, usage) {
-    const material = await crypto.subtle.importKey('raw', utf8.encode(passwords[index]), 'PBKDF2', false, ['deriveKey']);
+    const material = await crypto.subtle.importKey('raw', utf8.encode(passwords[index]), 'PBKDF2', false, [
+      'deriveKey',
+    ]);
     return crypto.subtle.deriveKey(
       { name: 'PBKDF2', hash: 'SHA-256', iterations: 600000, salt },
-      material, algorithm, false, [usage]
+      material,
+      algorithm,
+      false,
+      [usage]
     );
   }
 
@@ -63,7 +73,7 @@ globalThis.createYeMaxCipher = function createYeMaxCipher(keys) {
       return {
         data: bytes.subarray(28),
         algorithm: params(bytes.subarray(16, 28)),
-        key: index => messageKey(index, bytes.subarray(0, 16), 'decrypt')
+        key: (index) => messageKey(index, bytes.subarray(0, 16), 'decrypt'),
       };
     }
     if (packet.length <= 4096 && /^YM1\.[\w-]{22}\.[\w-]{16}\.[\w-]{23,}$/.test(packet)) {
@@ -71,7 +81,7 @@ globalThis.createYeMaxCipher = function createYeMaxCipher(keys) {
       return {
         data: decode(body),
         algorithm: params(decode(nonce), utf8.encode('YeMax/YM1')),
-        key: index => legacyKey(index, seed)
+        key: (index) => legacyKey(index, seed),
       };
     }
     throw new Error('Invalid message');
@@ -102,6 +112,6 @@ globalThis.createYeMaxCipher = function createYeMaxCipher(keys) {
         }
       }
       throw new Error('Authentication failed');
-    }
+    },
   };
 };

@@ -2,8 +2,9 @@ importScripts('archive.js');
 
 const USER_AGENT_PRESETS = Object.freeze({
   firefox: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:162.0) Gecko/20100101 Firefox/162.0',
-  chrome: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36',
-  edge: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0'
+  chrome:
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36',
+  edge: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0',
 });
 
 const USER_AGENT_PRESET_KEYS = Object.freeze(['firefox', 'chrome', 'edge']);
@@ -45,7 +46,7 @@ const DEFAULT_SETTINGS = Object.freeze({
 
 const RULESET_BY_SETTING = Object.freeze({
   antiAnalytics: 'analytics',
-  noAds: 'ads'
+  noAds: 'ads',
 });
 
 function normalizeAccentColor(value) {
@@ -70,22 +71,14 @@ function normalizeDeletedOpacity(value) {
   return Math.min(1, Math.max(0.1, number));
 }
 
-function normalizeHexColor(value) {
-  if (typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value.trim())) {
-    return value.trim().toLowerCase();
-  }
-  return null;
-}
-
 function normalizeUserAgentSettings(raw) {
   const source = raw && typeof raw === 'object' ? raw : {};
   let preset = source.userAgentPreset;
   if (preset !== 'custom' && !USER_AGENT_PRESET_KEYS.includes(preset)) {
     preset = USER_AGENT_DEFAULT_PRESET;
   }
-  const custom = typeof source.userAgentCustom === 'string'
-    ? source.userAgentCustom.slice(0, USER_AGENT_MAX_LENGTH)
-    : '';
+  const custom =
+    typeof source.userAgentCustom === 'string' ? source.userAgentCustom.slice(0, USER_AGENT_MAX_LENGTH) : '';
   if (preset === 'custom' && custom.trim() === '') {
     preset = USER_AGENT_DEFAULT_PRESET;
   }
@@ -99,25 +92,35 @@ function normalizeSettings(raw) {
   if (userAgent.userAgentPreset === 'custom') {
     effectiveUserAgent = userAgent.userAgentCustom.trim() || USER_AGENT_PRESETS[USER_AGENT_DEFAULT_PRESET];
   } else {
-    effectiveUserAgent = USER_AGENT_PRESETS[userAgent.userAgentPreset] || USER_AGENT_PRESETS[USER_AGENT_DEFAULT_PRESET];
+    effectiveUserAgent =
+      USER_AGENT_PRESETS[userAgent.userAgentPreset] || USER_AGENT_PRESETS[USER_AGENT_DEFAULT_PRESET];
   }
   return {
-    antiAnalytics: typeof source.antiAnalytics === 'boolean' ? source.antiAnalytics : DEFAULT_SETTINGS.antiAnalytics,
+    antiAnalytics:
+      typeof source.antiAnalytics === 'boolean' ? source.antiAnalytics : DEFAULT_SETTINGS.antiAnalytics,
     noAds: typeof source.noAds === 'boolean' ? source.noAds : DEFAULT_SETTINGS.noAds,
-    hideSferumFolder: typeof source.hideSferumFolder === 'boolean' ? source.hideSferumFolder : DEFAULT_SETTINGS.hideSferumFolder,
-    showProfileId: typeof source.showProfileId === 'boolean' ? source.showProfileId : DEFAULT_SETTINGS.showProfileId,
-    showRegistrationDate: typeof source.showRegistrationDate === 'boolean' ? source.showRegistrationDate : DEFAULT_SETTINGS.showRegistrationDate,
+    hideSferumFolder:
+      typeof source.hideSferumFolder === 'boolean'
+        ? source.hideSferumFolder
+        : DEFAULT_SETTINGS.hideSferumFolder,
+    showProfileId:
+      typeof source.showProfileId === 'boolean' ? source.showProfileId : DEFAULT_SETTINGS.showProfileId,
+    showRegistrationDate:
+      typeof source.showRegistrationDate === 'boolean'
+        ? source.showRegistrationDate
+        : DEFAULT_SETTINGS.showRegistrationDate,
     snowEffect: typeof source.snowEffect === 'boolean' ? source.snowEffect : DEFAULT_SETTINGS.snowEffect,
     userAgentPreset: userAgent.userAgentPreset,
     userAgentCustom: userAgent.userAgentCustom,
-    customAccent: typeof source.customAccent === 'boolean' ? source.customAccent : DEFAULT_SETTINGS.customAccent,
+    customAccent:
+      typeof source.customAccent === 'boolean' ? source.customAccent : DEFAULT_SETTINGS.customAccent,
     accentColor: normalizeAccentColor(source.accentColor),
     fontMode: FONT_MODES.includes(source.fontMode) ? source.fontMode : 'default',
     fontCustom: sanitizeFontFamily(source.fontCustom),
     fontFile: typeof source.fontFile === 'string' ? source.fontFile.slice(0, 255) : '',
     antiDelete: source.antiDelete === true,
     deletedOpacity: normalizeDeletedOpacity(source.deletedOpacity),
-    effectiveUserAgent
+    effectiveUserAgent,
   };
 }
 
@@ -133,7 +136,7 @@ async function syncRulesets(settings) {
   }
   await chrome.declarativeNetRequest.updateEnabledRulesets({
     enableRulesetIds,
-    disableRulesetIds
+    disableRulesetIds,
   });
 }
 
@@ -147,9 +150,9 @@ async function syncUserAgentRule(userAgent) {
         {
           header: 'User-Agent',
           operation: 'set',
-          value: userAgent
-        }
-      ]
+          value: userAgent,
+        },
+      ],
     },
     condition: {
       urlFilter: '||web.max.ru^',
@@ -168,19 +171,21 @@ async function syncUserAgentRule(userAgent) {
         'websocket',
         'webtransport',
         'webbundle',
-        'other'
-      ]
-    }
+        'other',
+      ],
+    },
   };
   await chrome.declarativeNetRequest.updateDynamicRules({
     removeRuleIds: [USER_AGENT_RULE_ID],
-    addRules: [rule]
+    addRules: [rule],
   });
 }
 
 function parseBadges(text) {
   const badges = {};
-  const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/);
+  const lines = String(text || '')
+    .replace(/^\uFEFF/, '')
+    .split(/\r?\n/);
   for (const rawLine of lines) {
     const line = rawLine.trim();
     if (!line || line.startsWith('#')) {
@@ -215,7 +220,13 @@ async function fetchBadges(force) {
     } catch (error) {
       previous = null;
     }
-    if (!force && previous && previous.fetchedAt && (Date.now() - previous.fetchedAt) < BADGES_CACHE_MS && previous.badges) {
+    if (
+      !force &&
+      previous &&
+      previous.fetchedAt &&
+      Date.now() - previous.fetchedAt < BADGES_CACHE_MS &&
+      previous.badges
+    ) {
       return previous;
     }
     try {
@@ -227,12 +238,11 @@ async function fetchBadges(force) {
       const next = {
         ok: true,
         badges: parseBadges(text),
-        fetchedAt: Date.now()
+        fetchedAt: Date.now(),
       };
       try {
         await chrome.storage.local.set({ [BADGES_STORAGE_KEY]: next });
-      } catch (error) {
-      }
+      } catch (error) {}
       return next;
     } catch (error) {
       if (previous && previous.badges) {
@@ -240,14 +250,14 @@ async function fetchBadges(force) {
           ok: false,
           badges: previous.badges,
           fetchedAt: previous.fetchedAt || 0,
-          error: String(error && error.message ? error.message : error)
+          error: String(error && error.message ? error.message : error),
         };
       }
       return {
         ok: false,
         badges: {},
         fetchedAt: 0,
-        error: String(error && error.message ? error.message : error)
+        error: String(error && error.message ? error.message : error),
       };
     }
   })();
@@ -259,12 +269,19 @@ async function fetchBadges(force) {
 }
 
 function normalizeVersion(value) {
-  return String(value || '').trim().replace(/^v/i, '').split('-')[0];
+  return String(value || '')
+    .trim()
+    .replace(/^v/i, '')
+    .split('-')[0];
 }
 
 function compareVersions(left, right) {
-  const a = normalizeVersion(left).split('.').map((part) => Number.parseInt(part, 10) || 0);
-  const b = normalizeVersion(right).split('.').map((part) => Number.parseInt(part, 10) || 0);
+  const a = normalizeVersion(left)
+    .split('.')
+    .map((part) => Number.parseInt(part, 10) || 0);
+  const b = normalizeVersion(right)
+    .split('.')
+    .map((part) => Number.parseInt(part, 10) || 0);
   const length = Math.max(a.length, b.length, 3);
   for (let i = 0; i < length; i++) {
     const av = a[i] || 0;
@@ -277,8 +294,11 @@ function compareVersions(left, right) {
 
 function pickReleaseAsset(release) {
   const assets = Array.isArray(release && release.assets) ? release.assets : [];
-  return assets.find(asset => asset && asset.name === 'yemax-browser.zip'
-    && typeof asset.browser_download_url === 'string') || null;
+  return (
+    assets.find(
+      (asset) => asset && asset.name === 'yemax-browser.zip' && typeof asset.browser_download_url === 'string'
+    ) || null
+  );
 }
 
 let updateCheckInFlight = null;
@@ -296,10 +316,15 @@ async function checkForUpdates(force) {
     } catch (error) {
       previous = null;
     }
-    if (previous && previous.runtimeUpdate && previous.latestVersion && compareVersions(previous.latestVersion, currentVersion) > 0) {
+    if (
+      previous &&
+      previous.runtimeUpdate &&
+      previous.latestVersion &&
+      compareVersions(previous.latestVersion, currentVersion) > 0
+    ) {
       return previous;
     }
-    if (!force && previous && previous.checkedAt && (Date.now() - previous.checkedAt) < UPDATE_INTERVAL_MS) {
+    if (!force && previous && previous.checkedAt && Date.now() - previous.checkedAt < UPDATE_INTERVAL_MS) {
       return previous;
     }
     let next;
@@ -308,8 +333,8 @@ async function checkForUpdates(force) {
         cache: 'no-store',
         headers: {
           Accept: 'application/vnd.github+json',
-          'X-GitHub-Api-Version': '2022-11-28'
-        }
+          'X-GitHub-Api-Version': '2022-11-28',
+        },
       });
       if (response.status === 404) {
         next = {
@@ -318,7 +343,7 @@ async function checkForUpdates(force) {
           latestVersion: null,
           newer: false,
           noReleases: true,
-          checkedAt: Date.now()
+          checkedAt: Date.now(),
         };
       } else if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
@@ -341,7 +366,7 @@ async function checkForUpdates(force) {
           assetUrl: asset ? asset.browser_download_url : null,
           assetName: asset ? asset.name : null,
           publishedAt: release.published_at || null,
-          checkedAt: Date.now()
+          checkedAt: Date.now(),
         };
       }
     } catch (error) {
@@ -350,13 +375,12 @@ async function checkForUpdates(force) {
         ok: false,
         currentVersion,
         error: String(error && error.message ? error.message : error),
-        checkedAt: Date.now()
+        checkedAt: Date.now(),
       };
     }
     try {
       await chrome.storage.local.set({ [UPDATE_STORAGE_KEY]: next });
-    } catch (error) {
-    }
+    } catch (error) {}
     return next;
   })();
   try {
@@ -372,7 +396,7 @@ async function ensureUpdateAlarm() {
     if (!existing) {
       await chrome.alarms.create(UPDATE_ALARM_NAME, {
         delayInMinutes: 1,
-        periodInMinutes: 360
+        periodInMinutes: 360,
       });
     }
   } catch (error) {
@@ -395,7 +419,21 @@ async function init() {
       patch[key] = settings[key];
       continue;
     }
-    if (['userAgentPreset', 'userAgentCustom', 'accentColor', 'fontMode', 'fontCustom', 'fontFile', 'customAccent', 'snowEffect', 'antiDelete', 'deletedOpacity'].includes(key) && stored[key] !== settings[key]) {
+    if (
+      [
+        'userAgentPreset',
+        'userAgentCustom',
+        'accentColor',
+        'fontMode',
+        'fontCustom',
+        'fontFile',
+        'customAccent',
+        'snowEffect',
+        'antiDelete',
+        'deletedOpacity',
+      ].includes(key) &&
+      stored[key] !== settings[key]
+    ) {
       patch[key] = settings[key];
     }
   }
@@ -420,11 +458,26 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName !== 'sync') {
     return;
   }
-  const keys = ['antiAnalytics', 'noAds', 'hideSferumFolder', 'userAgentPreset', 'userAgentCustom', 'customAccent', 'accentColor', 'fontMode', 'fontCustom', 'fontFile', 'snowEffect', 'antiDelete', 'deletedOpacity'];
+  const keys = [
+    'antiAnalytics',
+    'noAds',
+    'hideSferumFolder',
+    'userAgentPreset',
+    'userAgentCustom',
+    'customAccent',
+    'accentColor',
+    'fontMode',
+    'fontCustom',
+    'fontFile',
+    'snowEffect',
+    'antiDelete',
+    'deletedOpacity',
+  ];
   if (!keys.some((key) => changes[key])) {
     return;
   }
-  chrome.storage.sync.get(null)
+  chrome.storage.sync
+    .get(null)
     .then((stored) => applySettings(stored))
     .catch((error) => console.error('[YeMax] settings sync failed', error));
 });
@@ -454,7 +507,7 @@ chrome.runtime.onUpdateAvailable.addListener((details) => {
     assetUrl: null,
     assetName: null,
     publishedAt: null,
-    checkedAt: Date.now()
+    checkedAt: Date.now(),
   };
   chrome.storage.local.set({ [UPDATE_STORAGE_KEY]: state }).catch(() => {});
 });
@@ -466,19 +519,25 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'yemax:check-updates') {
     checkForUpdates(true)
       .then((state) => sendResponse(state))
-      .catch((error) => sendResponse({ ok: false, error: String(error && error.message ? error.message : error) }));
+      .catch((error) =>
+        sendResponse({ ok: false, error: String(error && error.message ? error.message : error) })
+      );
     return true;
   }
   if (message.type === 'yemax:get-update-state') {
     checkForUpdates(false)
       .then((state) => sendResponse(state))
-      .catch((error) => sendResponse({ ok: false, error: String(error && error.message ? error.message : error) }));
+      .catch((error) =>
+        sendResponse({ ok: false, error: String(error && error.message ? error.message : error) })
+      );
     return true;
   }
   if (message.type === 'yemax:get-badges') {
     fetchBadges(!!message.force)
       .then((state) => sendResponse(state))
-      .catch((error) => sendResponse({ ok: false, badges: {}, error: String(error && error.message ? error.message : error) }));
+      .catch((error) =>
+        sendResponse({ ok: false, badges: {}, error: String(error && error.message ? error.message : error) })
+      );
     return true;
   }
   if (message.type === 'yemax:apply-update') {
@@ -486,8 +545,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     setTimeout(() => {
       try {
         chrome.runtime.reload();
-      } catch (error) {
-      }
+      } catch (error) {}
     }, 40);
     return false;
   }
@@ -496,9 +554,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
 init().catch((error) => console.error('[YeMax] init failed', error));
 
-
-chrome.action.onClicked.addListener(tab => {
+chrome.action.onClicked.addListener((tab) => {
   if (tab.url?.startsWith('https://web.max.ru/')) {
-    chrome.tabs.sendMessage(tab.id, {type:'yemax:toggle-panel'}).catch(() => {});
+    chrome.tabs.sendMessage(tab.id, { type: 'yemax:toggle-panel' }).catch(() => {});
   }
 });

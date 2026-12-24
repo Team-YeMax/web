@@ -7,24 +7,25 @@
       value: true,
       configurable: false,
       enumerable: false,
-      writable: false
+      writable: false,
     });
-  } catch (error) {
-  }
+  } catch (error) {}
 
-  const DEFAULT_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:162.0) Gecko/20100101 Firefox/162.0';
-  const TRACKER_HOST_RE = /(^|\.)(apptracer\.ru|google-analytics\.com|googletagmanager\.com|doubleclick\.net|googlesyndication\.com|googleadservices\.com|mc\.yandex\.ru|metrika\.yandex\.ru|an\.yandex\.ru|top-fwz1\.mail\.ru|mixpanel\.com|amplitude\.com|hotjar\.com|segment\.io|segment\.com|matomo\.cloud|connect\.facebook\.net|app-measurement\.com|appsflyer\.com|adjust\.com|adsystem\.com)$/i;
+  const DEFAULT_USER_AGENT =
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:162.0) Gecko/20100101 Firefox/162.0';
+  const TRACKER_HOST_RE =
+    /(^|\.)(apptracer\.ru|google-analytics\.com|googletagmanager\.com|doubleclick\.net|googlesyndication\.com|googleadservices\.com|mc\.yandex\.ru|metrika\.yandex\.ru|an\.yandex\.ru|top-fwz1\.mail\.ru|mixpanel\.com|amplitude\.com|hotjar\.com|segment\.io|segment\.com|matomo\.cloud|connect\.facebook\.net|app-measurement\.com|appsflyer\.com|adjust\.com|adsystem\.com)$/i;
 
   let currentUserAgent = DEFAULT_USER_AGENT;
 
   function readUserAgentFromDom() {
     try {
-      const value = document.documentElement && document.documentElement.getAttribute('data-yemenyu-user-agent');
+      const value =
+        document.documentElement && document.documentElement.getAttribute('data-yemenyu-user-agent');
       if (typeof value === 'string' && value.trim()) {
         currentUserAgent = value.trim();
       }
-    } catch (error) {
-    }
+    } catch (error) {}
   }
 
   readUserAgentFromDom();
@@ -39,12 +40,11 @@
           enumerable: descriptor ? descriptor.enumerable : true,
           get() {
             return currentUserAgent;
-          }
+          },
         });
       }
     }
-  } catch (error) {
-  }
+  } catch (error) {}
 
   document.addEventListener('yemenyu:user-agent-changed', readUserAgentFromDom, true);
 
@@ -80,8 +80,7 @@
         }
         return nativeSendBeacon(url, data);
       };
-    } catch (error) {
-    }
+    } catch (error) {}
   }
 
   if (typeof window.fetch === 'function') {
@@ -89,16 +88,14 @@
     try {
       window.fetch = function yemenyuFetch(input, init) {
         try {
-          const url = typeof input === 'string' ? input : (input && input.url);
+          const url = typeof input === 'string' ? input : input && input.url;
           if (antiAnalyticsEnabled() && url && isTrackerUrl(url)) {
             return Promise.resolve(new Response(null, { status: 204, statusText: 'No Content' }));
           }
-        } catch (error) {
-        }
+        } catch (error) {}
         return nativeFetch.apply(this, arguments);
       };
-    } catch (error) {
-    }
+    } catch (error) {}
   }
 
   const PROFILE_MODULE_FALLBACK_URL = '/_app/immutable/chunks/Ct_BDxIk.js';
@@ -107,40 +104,44 @@
   function collectAppModuleUrls() {
     const urls = new Set();
     try {
-      document.querySelectorAll('link[rel="modulepreload"][href], link[rel="preload"][href]').forEach((link) => {
-        const href = link.getAttribute('href') || '';
-        if (/\/_app\/immutable\/.*\.js(?:\?|$)/.test(href)) {
-          urls.add(new URL(href, location.origin).href);
-        }
-      });
-    } catch (error) {
-    }
+      document
+        .querySelectorAll('link[rel="modulepreload"][href], link[rel="preload"][href]')
+        .forEach((link) => {
+          const href = link.getAttribute('href') || '';
+          if (/\/_app\/immutable\/.*\.js(?:\?|$)/.test(href)) {
+            urls.add(new URL(href, location.origin).href);
+          }
+        });
+    } catch (error) {}
     try {
       for (const entry of performance.getEntriesByType('resource')) {
         if (/\/_app\/immutable\/.*\.js(?:\?|$)/.test(entry.name)) {
           urls.add(entry.name);
         }
       }
-    } catch (error) {
-    }
+    } catch (error) {}
     try {
       urls.add(new URL(PROFILE_MODULE_FALLBACK_URL, location.origin).href);
-    } catch (error) {
-    }
+    } catch (error) {}
     return [...urls];
   }
 
   function isNavigationStore(value) {
-    return !!value && typeof value === 'object'
-      && typeof value.openChatInfo === 'function'
-      && typeof value.openSettings === 'function';
+    return (
+      !!value &&
+      typeof value === 'object' &&
+      typeof value.openChatInfo === 'function' &&
+      typeof value.openSettings === 'function'
+    );
   }
 
   function isContactStore(value) {
-    return typeof value === 'function'
-      && typeof value.getLazy === 'function'
-      && typeof value.resolveId === 'function'
-      && typeof value.resolveChatId === 'function';
+    return (
+      typeof value === 'function' &&
+      typeof value.getLazy === 'function' &&
+      typeof value.resolveId === 'function' &&
+      typeof value.resolveChatId === 'function'
+    );
   }
 
   async function loadProfileModules() {
@@ -195,8 +196,7 @@
           contact = candidate;
           break;
         }
-      } catch (error) {
-      }
+      } catch (error) {}
     }
     if (!contact) {
       return { ok: false, requestId, error: 'Пользователь с таким ID не найден' };
@@ -224,18 +224,24 @@
     if (!payload || !payload.userId) {
       return;
     }
-    openProfileById(payload.userId, payload.requestId).then((result) => {
-      document.dispatchEvent(new CustomEvent('yemenyu:open-profile-result', {
-        detail: JSON.stringify(result)
-      }));
-    }).catch(() => {
-      document.dispatchEvent(new CustomEvent('yemenyu:open-profile-result', {
-        detail: JSON.stringify({
-          ok: false,
-          requestId: payload.requestId,
-          error: 'Не удалось открыть профиль'
-        })
-      }));
-    });
+    openProfileById(payload.userId, payload.requestId)
+      .then((result) => {
+        document.dispatchEvent(
+          new CustomEvent('yemenyu:open-profile-result', {
+            detail: JSON.stringify(result),
+          })
+        );
+      })
+      .catch(() => {
+        document.dispatchEvent(
+          new CustomEvent('yemenyu:open-profile-result', {
+            detail: JSON.stringify({
+              ok: false,
+              requestId: payload.requestId,
+              error: 'Не удалось открыть профиль',
+            }),
+          })
+        );
+      });
   });
 })();

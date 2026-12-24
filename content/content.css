@@ -1,9 +1,9 @@
-html.yemenyu-no-ads [data-yemenyu-hidden="1"],
-html.yemenyu-no-ads [class~="promotedPost"] {
+html.yemenyu-no-ads [data-yemenyu-hidden='1'],
+html.yemenyu-no-ads [class~='promotedPost'] {
   display: none !important;
 }
 
-html.yemenyu-hide-sferum-folder [data-yemenyu-hidden-folder="sferum"] {
+html.yemenyu-hide-sferum-folder [data-yemenyu-hidden-folder='sferum'] {
   display: none !important;
 }
 
@@ -14,7 +14,17 @@ html.yemenyu-hide-sferum-folder [data-yemenyu-hidden-folder="sferum"] {
   gap: 2px;
   align-items: center;
   text-align: center;
-  font-family: var(--font, -apple-system, BlinkMacSystemFont, Roboto, system-ui, Avenir, Helvetica, Arial, sans-serif);
+  font-family: var(
+    --font,
+    -apple-system,
+    BlinkMacSystemFont,
+    Roboto,
+    system-ui,
+    Avenir,
+    Helvetica,
+    Arial,
+    sans-serif
+  );
   font-size: var(--font-tag-size, 11px);
   font-weight: var(--font-tag-weight, 400);
   line-height: var(--font-tag-line-height, 16px);
@@ -52,7 +62,9 @@ html.yemenyu-hide-sferum-folder [data-yemenyu-hidden-folder="sferum"] {
   height: 24px;
   flex: 0 0 24px;
   transform-origin: 50% 50%;
-  transition: transform 0.16s ease, filter 0.16s ease;
+  transition:
+    transform 0.16s ease,
+    filter 0.16s ease;
 }
 
 #yemenyu-dock-button:hover .yemenyu-dock-icon,
@@ -69,7 +81,8 @@ html.yemenyu-hide-sferum-folder [data-yemenyu-hidden-folder="sferum"] {
 }
 
 @keyframes yemenyu-dock-glow {
-  0%, 100% {
+  0%,
+  100% {
     filter: drop-shadow(0 0 2px rgba(var(--yemax-accent-rgb, 0, 122, 255), 0.25));
   }
   50% {
@@ -77,7 +90,9 @@ html.yemenyu-hide-sferum-folder [data-yemenyu-hidden-folder="sferum"] {
   }
 }
 
-.ym-lock-anchor { position: relative !important; }
+.ym-lock-anchor {
+  position: relative !important;
+}
 [data-ym-inset] {
   box-sizing: border-box !important;
   padding-inline-start: calc(var(--ym-start, 0px) + 32px) !important;
@@ -85,8 +100,8 @@ html.yemenyu-hide-sferum-folder [data-yemenyu-hidden-folder="sferum"] {
 button.ym-lock {
   position: absolute !important;
   z-index: 3;
-  left: var(--ym-left,0px);
-  top: var(--ym-top,50%);
+  left: var(--ym-left, 0px);
+  top: var(--ym-top, 50%);
   transform: translateY(-50%);
   display: grid;
   place-items: center;
@@ -98,16 +113,30 @@ button.ym-lock {
   border: none;
   border-radius: 50%;
   background: transparent;
-  color: var(--text-secondary,#92949b);
+  color: var(--text-secondary, #92949b);
   cursor: pointer;
-  transition: background-color .15s, color .15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
-.ym-lock svg { display:block; pointer-events:none; }
-.ym-lock:focus-visible { outline:2px solid var(--yemax-accent,#168aff); }
-.ym-lock:hover { background: #8882; }
-.ym-lock[aria-pressed="true"] { color: var(--yemax-accent,#168aff); }
-.ym-lock[aria-busy] { opacity: .6; cursor: progress; }
-.history .meta :is(.text,time,[datetime]):has(> .ym-crypto-mark) {
+.ym-lock svg {
+  display: block;
+  pointer-events: none;
+}
+.ym-lock:focus-visible {
+  outline: 2px solid var(--yemax-accent, #168aff);
+}
+.ym-lock:hover {
+  background: #8882;
+}
+.ym-lock[aria-pressed='true'] {
+  color: var(--yemax-accent, #168aff);
+}
+.ym-lock[aria-busy] {
+  opacity: 0.6;
+  cursor: progress;
+}
+.history .meta :is(.text, time, [datetime]):has(> .ym-crypto-mark) {
   white-space: nowrap;
   flex-shrink: 0;
   width: max-content;
@@ -123,8 +152,14 @@ button.ym-lock {
   line-height: 1;
   white-space: nowrap;
 }
-.ym-crypto-mark[data-error]::after { content: attr(data-error); }
-.ym-crypto-mark svg { display: block; width: 1em; height: 1em; }
+.ym-crypto-mark[data-error]::after {
+  content: attr(data-error);
+}
+.ym-crypto-mark svg {
+  display: block;
+  width: 1em;
+  height: 1em;
+}
 
 .yemax-supporter {
   display: block;
@@ -146,7 +181,9 @@ button.ym-lock {
   cursor: pointer;
   border-radius: 50%;
   outline: none;
-  transition: transform 0.12s ease, filter 0.12s ease;
+  transition:
+    transform 0.12s ease,
+    filter 0.12s ease;
 }
 
 .yemax-profile-details {
@@ -269,13 +306,14 @@ button.yemax-profile-card:focus-visible {
   height: 14px;
 }
 
-
 .history .yemax-deleted-item {
   display: flex;
   padding: 3px 12px;
   pointer-events: auto;
 }
-.history .yemax-deleted-item[data-own="true"] {justify-content: flex-end}
+.history .yemax-deleted-item[data-own='true'] {
+  justify-content: flex-end;
+}
 .history .yemax-deleted-bubble {
   max-width: 80%;
   background: var(--background-secondary, #25262d);
@@ -289,7 +327,7 @@ button.yemax-profile-card:focus-visible {
   user-select: text;
 }
 .history .yemax-deleted-bubble > :not(.yemax-deleted-time) {
-  opacity: var(--yemax-deleted-opacity, .55);
+  opacity: var(--yemax-deleted-opacity, 0.55);
 }
 .history .yemax-deleted-time {
   display: flex;
@@ -330,22 +368,48 @@ button.yemax-profile-card:focus-visible {
   }
 }
 
-.yemax-tab-hidden {display:none !important}
-.yemax-compact-dock > .yemenyu-slot {min-width:0}
-.yemax-compact-dock > .yemenyu-slot > button {width:100%; min-width:0}
+.yemax-tab-hidden {
+  display: none !important;
+}
+.yemax-compact-dock > .yemenyu-slot {
+  min-width: 0;
+}
+.yemax-compact-dock > .yemenyu-slot > button {
+  width: 100%;
+  min-width: 0;
+}
 
-html[data-yemax-avatar-radius] body :is(.avatar, .avatarImage, .avatarWrapper, .avatar img, :has(> img.avatarImage), :has(> * > img.avatarImage)),
-html[data-yemax-avatar-radius] #app :is(aside, [role="complementary"]) :is(
-  [class*="avatar" i], [class*="avatar" i] > :is(div, span, img, svg),
-  img[src*="i.oneme.ru/i?"], :has(> img[src*="i.oneme.ru/i?"])
-):not([class*="status" i], [class*="online" i]) {
+html[data-yemax-avatar-radius]
+  body
+  :is(
+    .avatar,
+    .avatarImage,
+    .avatarWrapper,
+    .avatar img,
+    :has(> img.avatarImage),
+    :has(> * > img.avatarImage)
+  ),
+html[data-yemax-avatar-radius]
+  #app
+  :is(aside, [role='complementary'])
+  :is(
+    [class*='avatar' i],
+    [class*='avatar' i] > :is(div, span, img, svg),
+    img[src*='i.oneme.ru/i?'],
+    :has(> img[src*='i.oneme.ru/i?'])
+  ):not([class*='status' i], [class*='online' i]) {
   border-radius: var(--yemax-avatar-radius) !important;
   clip-path: none !important;
   -webkit-mask-image: none !important;
   mask-image: none !important;
 }
 
-html[data-yemax-avatar-radius] #app :is(aside, [role="complementary"]) [class*="avatar" i] svg :is(image, g[mask], g[clip-path]) {
+html[data-yemax-avatar-radius]
+  #app
+  :is(aside, [role='complementary'])
+  [class*='avatar' i]
+  svg
+  :is(image, g[mask], g[clip-path]) {
   clip-path: none !important;
   mask: none !important;
 }

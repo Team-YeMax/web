@@ -3,21 +3,26 @@
   delete globalThis.createYeMaxCipher;
   const storageKey = 'yeMaxEncryptionV1';
   const fallback = '@YeMaxMod';
-  const parse = text => [...new Set(text.split(/\r?\n/).filter(Boolean))];
-  const readable = keys => keys.length > 0 && keys.every(key => typeof key === 'string' && /^[\x20-\x7e]+$/.test(key));
-  const compatible = keys => keys.length <= 32 && keys.every(key => /^[!-~]{1,256}$/.test(key));
+  const parse = (text) => [...new Set(text.split(/\r?\n/).filter(Boolean))];
+  const readable = (keys) =>
+    keys.length > 0 && keys.every((key) => typeof key === 'string' && /^[\x20-\x7e]+$/.test(key));
+  const compatible = (keys) => keys.length <= 32 && keys.every((key) => /^[!-~]{1,256}$/.test(key));
   const fields = new WeakMap();
   const locked = new Set();
-  let config, cipher, editor, bar, busy = false;
+  let config,
+    cipher,
+    editor,
+    bar,
+    busy = false;
   const route = () => location.pathname;
   function configure(value) {
     const keys = Array.isArray(value?.keys) ? value.keys : [fallback];
-    config = {enabled:!!value?.enabled && readable(keys), keys};
+    config = { enabled: !!value?.enabled && readable(keys), keys };
     cipher = config.enabled ? createYeMaxCipher(keys) : null;
     if (!cipher) locked.clear();
     schedule();
   }
-  const ready = chrome.storage.local.get(storageKey).then(data => configure(data[storageKey]));
+  const ready = chrome.storage.local.get(storageKey).then((data) => configure(data[storageKey]));
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes[storageKey]) configure(changes[storageKey].newValue);
   });
@@ -25,7 +30,7 @@
     async bind(panel) {
       const toggle = panel.querySelector('[data-encryption]');
       toggle.disabled = true;
-      const field = panel.querySelector('[data-keys]').attachShadow({mode:'closed'});
+      const field = panel.querySelector('[data-keys]').attachShadow({ mode: 'closed' });
       field.innerHTML = `
         <style>
           :host{display:block;padding:0 16px 16px;color:inherit}
@@ -66,41 +71,52 @@
         field.host.hidden = !toggle.checked;
         input.disabled = !toggle.checked;
         const keys = parse(input.value);
-        field.querySelector('p').textContent = !toggle.checked ? '' :
-          !keys.length ? 'Без ключа шифрование отключится при закрытии настроек.' :
-          !compatible(keys) ? 'Для отправки укажите до 32 ключей по 1–256 печатных ASCII-символов без пробелов. Неверный список не сохранится.' :
-          keys.includes(fallback) ? 'Ключ @YeMaxMod общедоступен. Замените его своим секретным ключом.' : '';
+        field.querySelector('p').textContent = !toggle.checked
+          ? ''
+          : !keys.length
+            ? 'Без ключа шифрование отключится при закрытии настроек.'
+            : !compatible(keys)
+              ? 'Для отправки укажите до 32 ключей по 1–256 печатных ASCII-символов без пробелов. Неверный список не сохранится.'
+              : keys.includes(fallback)
+                ? 'Ключ @YeMaxMod общедоступен. Замените его своим секретным ключом.'
+                : '';
       }
       input.oninput = toggle.onchange = update;
-      fields.set(panel, {toggle,input,initial:input.value,enabled:toggle.checked});
+      fields.set(panel, { toggle, input, initial: input.value, enabled: toggle.checked });
       update();
     },
     async save(panel) {
       const f = fields.get(panel);
-      if (!f || f.initial === f.input.value && f.enabled === f.toggle.checked) return;
+      if (!f || (f.initial === f.input.value && f.enabled === f.toggle.checked)) return;
       const keys = parse(f.input.value);
       if (!compatible(keys) && f.initial !== f.input.value) {
         throw new Error('Invalid encryption key format');
       }
-      const next = {enabled:f.toggle.checked && readable(keys), keys};
+      const next = { enabled: f.toggle.checked && readable(keys), keys };
       configure(next);
-      await chrome.storage.local.set({[storageKey]:next});
-    }
+      await chrome.storage.local.set({ [storageKey]: next });
+    },
   };
 
-  const editable = 'textarea,[contenteditable="true"],[contenteditable="plaintext-only"],[contenteditable=""]';
+  const editable =
+    'textarea,[contenteditable="true"],[contenteditable="plaintext-only"],[contenteditable=""]';
   const container = '.input.svelte-nwz8cp';
   function findEditor() {
     if (!/^\/-?\d+\/?$/.test(route())) return null;
     const input = document.querySelector(container);
-    return (input?.matches(editable) ? input : input?.querySelector(editable)) ||
-      document.querySelector('main .input [contenteditable="true"], main [contenteditable="true"][role="textbox"], main textarea[placeholder="Сообщение"]');
+    return (
+      (input?.matches(editable) ? input : input?.querySelector(editable)) ||
+      document.querySelector(
+        'main .input [contenteditable="true"], main [contenteditable="true"][role="textbox"], main textarea[placeholder="Сообщение"]'
+      )
+    );
   }
   let releaseLayout;
   function mount(el) {
     releaseLayout?.();
     releaseLayout = null;
     bar?.remove();
+    bar = null;
     editor = el;
     if (!el) return;
     const box = el.closest(container + ',.input');
@@ -109,16 +125,19 @@
     bar.type = 'button';
     bar.className = 'ym-lock';
     bar.dataset.chat = route();
-    bar.innerHTML = '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"><rect x="4" y="10" width="16" height="12" rx="3"/><path/><path d="M12 15v2"/></svg>';
+    bar.innerHTML =
+      '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"><rect x="4" y="10" width="16" height="12" rx="3"/><path/><path d="M12 15v2"/></svg>';
     function refresh() {
       const active = locked.has(route());
       bar.title = active ? 'Отключить шифрование' : 'Включить шифрование';
-      bar.setAttribute('aria-label',bar.title);
-      bar.setAttribute('aria-pressed',String(active));
-      bar.querySelector('path').setAttribute('d',active ? 'M7 10V7a5 5 0 0 1 10 0v3' : 'M7 10V7a5 5 0 0 1 10 0');
+      bar.setAttribute('aria-label', bar.title);
+      bar.setAttribute('aria-pressed', String(active));
+      bar
+        .querySelector('path')
+        .setAttribute('d', active ? 'M7 10V7a5 5 0 0 1 10 0v3' : 'M7 10V7a5 5 0 0 1 10 0');
     }
-    bar.onmousedown = e => e.preventDefault();
-    bar.onclick = e => {
+    bar.onmousedown = (e) => e.preventDefault();
+    bar.onclick = (e) => {
       e.stopPropagation();
       if (busy || bar.dataset.chat !== route()) return;
       if (locked.has(route())) locked.delete(route());
@@ -134,7 +153,7 @@
     while (slot.parentElement !== host) slot = slot.parentElement;
     const start = parseFloat(getComputedStyle(slot).paddingInlineStart) || 0;
     slot.style.setProperty('--ym-start', start + 'px');
-    slot.setAttribute('data-ym-inset','');
+    slot.setAttribute('data-ym-inset', '');
     host.append(button);
     function align() {
       const base = host.getBoundingClientRect();
@@ -147,7 +166,7 @@
     }
     align();
     const observer = new ResizeObserver(align);
-    for (const node of [host,slot,el]) observer.observe(node);
+    for (const node of [host, slot, el]) observer.observe(node);
     releaseLayout = () => {
       observer.disconnect();
       if (anchor) host.classList.remove('ym-lock-anchor');
@@ -164,25 +183,28 @@
       if (line.previousSibling) line.before('\n');
     }
     for (const br of copy.querySelectorAll('br')) br.replaceWith(br.nextSibling ? '\n' : '');
-    return copy.textContent.replace(/[\u200b\ufeff]/g,'');
+    return copy.textContent.replace(/[\u200b\ufeff]/g, '');
   }
   function replaceText(el, text) {
     el.focus();
     if (el.tagName === 'TEXTAREA') el.select();
     else getSelection().selectAllChildren(el);
-    if (!document.execCommand('insertText',false,text) && read(el) !== text) {
+    if (!document.execCommand('insertText', false, text) && read(el) !== text) {
       if (el.tagName === 'TEXTAREA') el.value = text;
       else el.textContent = text;
-      el.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:text}));
+      el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
     }
   }
   const sendSelector = 'button,[role="button"],input[type="submit"]';
   function isSend(btn) {
     if (!btn || btn === bar || btn.closest('.history,nav,aside')) return false;
-    return /^(отправить|send)(?:\s+(?:сообщение|message))?(?:\s*\(.*\))?$/i.test(
-      (btn.getAttribute('aria-label') || btn.title || btn.textContent).trim()
-    ) || btn.matches('.send,.sendButton,.send-button,[data-testid="send-button"],[type="submit"]') ||
-      !!btn.querySelector('use[href$="#send"],use[href$="#icon-send"]');
+    return (
+      /^(отправить|send)(?:\s+(?:сообщение|message))?(?:\s*\(.*\))?$/i.test(
+        (btn.getAttribute('aria-label') || btn.title || btn.textContent).trim()
+      ) ||
+      btn.matches('.send,.sendButton,.send-button,[data-testid="send-button"],[type="submit"]') ||
+      !!btn.querySelector('use[href$="#send"],use[href$="#icon-send"]')
+    );
   }
   let replay;
   async function intercept(event) {
@@ -191,7 +213,14 @@
     if (!el) return;
     let button;
     if (event.type === 'keydown') {
-      if (!el.contains(event.target) || event.key !== 'Enter' || event.shiftKey || event.isComposing || event.altKey) return;
+      if (
+        !el.contains(event.target) ||
+        event.key !== 'Enter' ||
+        event.shiftKey ||
+        event.isComposing ||
+        event.altKey
+      )
+        return;
     } else if (event.type === 'click') {
       button = event.target.closest?.(sendSelector);
       const scope = el.closest('main') || el.closest('form') || el.closest(container)?.parentElement;
@@ -202,10 +231,11 @@
     event.preventDefault();
     event.stopImmediatePropagation();
     if (busy || event.repeat) return;
-    const chat = route(), current = cipher;
+    const chat = route(),
+      current = cipher;
     const matches = () => current === cipher && chat === route() && locked.has(chat) && el === findEditor();
     busy = true;
-    bar?.setAttribute('aria-busy','true');
+    bar?.setAttribute('aria-busy', 'true');
     try {
       if (!compatible(config.keys)) {
         alert('Отправка остановлена. Проверьте формат ключей в настройках шифрования.');
@@ -213,88 +243,146 @@
       }
       const packet = await current.seal(text);
       if (!matches() || read(el) !== text) return;
-      replaceText(el,packet);
-      await new Promise(resolve => setTimeout(resolve,60));
+      replaceText(el, packet);
+      await new Promise((resolve) => setTimeout(resolve, 60));
       if (!matches() || read(el) !== packet) return;
-      const options = {bubbles:true,cancelable:true,composed:true};
-      if (button && !button.isConnected) button = [...el.closest('main').querySelectorAll(sendSelector)].find(isSend);
-      replay = button ? new MouseEvent('click',options) : new KeyboardEvent('keydown',{
-        ...options,key:'Enter',code:'Enter',keyCode:13,which:13,ctrlKey:event.ctrlKey,metaKey:event.metaKey
-      });
+      const options = { bubbles: true, cancelable: true, composed: true };
+      if (button && !button.isConnected)
+        button = [...el.closest('main').querySelectorAll(sendSelector)].find(isSend);
+      replay = button
+        ? new MouseEvent('click', options)
+        : new KeyboardEvent('keydown', {
+            ...options,
+            key: 'Enter',
+            code: 'Enter',
+            keyCode: 13,
+            which: 13,
+            ctrlKey: event.ctrlKey,
+            metaKey: event.metaKey,
+          });
       (button || el).dispatchEvent(replay);
     } catch (error) {
-      alert(error instanceof RangeError ? 'Слишком длинное сообщение. Разделите его на части.' : 'Не удалось зашифровать сообщение. Отправка остановлена.');
+      alert(
+        error instanceof RangeError
+          ? 'Слишком длинное сообщение. Разделите его на части.'
+          : 'Не удалось зашифровать сообщение. Отправка остановлена.'
+      );
     } finally {
       replay = null;
       busy = false;
       bar?.removeAttribute('aria-busy');
     }
   }
-  for (const type of ['keydown','click','submit']) window.addEventListener(type,intercept,true);
+  for (const type of ['keydown', 'click', 'submit']) window.addEventListener(type, intercept, true);
 
   const rendered = new Map();
   let queued = false;
+  const pending = new Set();
+  let draining = false;
   function schedule() {
-    if (queued) return;
+    if (queued || (!cipher && !editor && !rendered.size)) return;
     queued = true;
-    setTimeout(scan,100);
+    setTimeout(scan, 100);
   }
-  let pending = Promise.resolve();
+
+  async function renderMessage(target, entry) {
+    const { mark } = entry;
+    const relevant = () =>
+      target.isConnected &&
+      target.data === entry.packet &&
+      rendered.get(target) === entry &&
+      entry.cipher === cipher;
+    if (!relevant()) return;
+    let plain;
+    try {
+      plain = await entry.cipher.open(entry.packet.trim());
+    } catch {}
+    if (!relevant()) return;
+    if (plain !== undefined) {
+      target.data = entry.display = plain;
+      mark.innerHTML =
+        '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="7" width="10" height="8" rx="2"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>';
+      mark.title = 'Зашифровано';
+    } else {
+      mark.dataset.error = 'ошибка';
+      mark.style.color = '#ff5757';
+      mark.title = 'Не удалось расшифровать сообщение';
+    }
+    entry.done = true;
+    attachMark(entry);
+  }
+
+  async function drainMessages() {
+    if (draining) return;
+    draining = true;
+    try {
+      for (const target of pending) {
+        pending.delete(target);
+        const entry = rendered.get(target);
+        if (!entry) continue;
+        try {
+          await renderMessage(target, entry);
+        } catch (error) {
+          console.error('[YeMax] Failed to render message', error);
+        }
+      }
+    } finally {
+      draining = false;
+    }
+  }
+
   function scan() {
     queued = false;
     const el = cipher ? findEditor() : null;
-    if (el !== editor || el && (bar.dataset.chat !== route() || !bar.isConnected)) mount(el);
-    for (const [node,entry] of rendered) {
-      if (node.isConnected && entry.cipher === cipher && node.data === entry.display && entry.meta.isConnected) {
+    if (el !== editor || (el && (bar.dataset.chat !== route() || !bar.isConnected))) mount(el);
+    for (const [node, entry] of rendered) {
+      if (
+        node.isConnected &&
+        entry.cipher === cipher &&
+        node.data === entry.display &&
+        entry.meta.isConnected
+      ) {
         if (entry.done && !entry.mark.isConnected) attachMark(entry);
         continue;
       }
       if (node.data === entry.display) node.data = entry.packet;
       entry.mark.remove();
+      pending.delete(node);
       rendered.delete(node);
     }
     if (!cipher) return;
     for (const meta of document.querySelectorAll('.history .meta')) {
       const bubble = meta.closest('.bubbleContent, .bubble, .item');
       if (!bubble || !bubble.textContent.includes('YM1.')) continue;
-      const walker = document.createTreeWalker(bubble,NodeFilter.SHOW_TEXT);
+      const walker = document.createTreeWalker(bubble, NodeFilter.SHOW_TEXT);
       let node;
       while ((node = walker.nextNode())) {
-        if (rendered.has(node) || !node.data.trim().startsWith('YM1.') || node.parentElement.closest('.meta, .author, button')) continue;
+        if (
+          rendered.has(node) ||
+          !node.data.trim().startsWith('YM1.') ||
+          node.parentElement.closest('.meta, .author, button')
+        )
+          continue;
         const target = node;
         const mark = document.createElement('span');
         mark.className = 'ym-crypto-mark';
-        const entry = {cipher,meta,mark,packet:node.data,display:node.data};
-        rendered.set(node,entry);
-        pending = pending.then(async () => {
-          const relevant = () => target.isConnected && target.data === entry.packet && rendered.get(target) === entry && entry.cipher === cipher;
-          if (!relevant()) return;
-          let plain;
-          try { plain = await entry.cipher.open(entry.packet.trim()); } catch {}
-          if (!relevant()) return;
-          if (plain !== undefined) {
-            target.data = entry.display = plain;
-            mark.innerHTML = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="7" width="10" height="8" rx="2"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>';
-            mark.title = 'Зашифровано';
-          } else {
-            mark.dataset.error = 'ошибка';
-            mark.style.color = '#ff5757';
-            mark.title = 'Не удалось расшифровать сообщение';
-          }
-          entry.done = true;
-          attachMark(entry);
-        });
+        const entry = { cipher, meta, mark, packet: node.data, display: node.data };
+        rendered.set(node, entry);
+        pending.add(target);
         break;
       }
     }
+    if (pending.size) void drainMessages();
   }
-  function attachMark({meta,mark}) {
-    const clock = [...meta.querySelectorAll('time, .text, [datetime]')]
-      .find(node => /\b\d{1,2}:\d{2}\b/.test(node.textContent));
+
+  function attachMark({ meta, mark }) {
+    const clock = [...meta.querySelectorAll('time, .text, [datetime]')].find((node) =>
+      /\b\d{1,2}:\d{2}\b/.test(node.textContent)
+    );
     if (!clock) return;
-    mark.setAttribute('aria-label',mark.title);
+    mark.setAttribute('aria-label', mark.title);
     clock.prepend(mark);
   }
-  new MutationObserver(schedule).observe(document,{subtree:true,childList:true,characterData:true});
-  window.addEventListener('popstate',schedule);
+  new MutationObserver(schedule).observe(document, { subtree: true, childList: true, characterData: true });
+  window.addEventListener('popstate', schedule);
 })();

@@ -2,20 +2,35 @@
   const sockets = new WeakSet();
   const nativeSend = WebSocket.prototype.send;
   const activity = new Map([
-    ['TEXT', 'ghostTyping'], ['TYPING', 'ghostTyping'],
-    ['STICKER', 'ghostSticker'], ['STICKERS', 'ghostSticker'], ['CHOOSING_STICKER', 'ghostSticker'],
-    ['STICKER_CHOOSE', 'ghostSticker'], ['STICKER_CHOICE', 'ghostSticker'],
-    ['AUDIO', 'ghostAudio'], ['VOICE', 'ghostAudio'], ['RECORD_AUDIO', 'ghostAudio'],
-    ['AUDIO_RECORDING', 'ghostAudio'], ['AUDIO_MESSAGE', 'ghostAudio'], ['VOICE_MESSAGE', 'ghostAudio'],
-    ['RECORDING_AUDIO', 'ghostAudio'], ['AUDIO_MSG', 'ghostAudio'],
-    ['VIDEO_NOTE', 'ghostCircle'], ['VIDEO_MESSAGE', 'ghostCircle'], ['VIDEO_RECORDING', 'ghostCircle'],
-    ['RECORDING_VIDEO', 'ghostCircle'], ['VIDEO_MSG', 'ghostCircle'], ['VIDEO', 'ghostCircle'],
-    ['RECORD_VIDEO', 'ghostCircle'], ['ROUND_VIDEO', 'ghostCircle'], ['VIDEO_CIRCLE', 'ghostCircle']
+    ['TEXT', 'ghostTyping'],
+    ['TYPING', 'ghostTyping'],
+    ['STICKER', 'ghostSticker'],
+    ['STICKERS', 'ghostSticker'],
+    ['CHOOSING_STICKER', 'ghostSticker'],
+    ['STICKER_CHOOSE', 'ghostSticker'],
+    ['STICKER_CHOICE', 'ghostSticker'],
+    ['AUDIO', 'ghostAudio'],
+    ['VOICE', 'ghostAudio'],
+    ['RECORD_AUDIO', 'ghostAudio'],
+    ['AUDIO_RECORDING', 'ghostAudio'],
+    ['AUDIO_MESSAGE', 'ghostAudio'],
+    ['VOICE_MESSAGE', 'ghostAudio'],
+    ['RECORDING_AUDIO', 'ghostAudio'],
+    ['AUDIO_MSG', 'ghostAudio'],
+    ['VIDEO_NOTE', 'ghostCircle'],
+    ['VIDEO_MESSAGE', 'ghostCircle'],
+    ['VIDEO_RECORDING', 'ghostCircle'],
+    ['RECORDING_VIDEO', 'ghostCircle'],
+    ['VIDEO_MSG', 'ghostCircle'],
+    ['VIDEO', 'ghostCircle'],
+    ['RECORD_VIDEO', 'ghostCircle'],
+    ['ROUND_VIDEO', 'ghostCircle'],
+    ['VIDEO_CIRCLE', 'ghostCircle'],
   ]);
   let enabled = new Set();
   const cache = new Map();
   const historyRequests = new WeakMap();
-  const id = value => /^-?\d{1,20}$/.test(String(value)) ? String(value) : '';
+  const id = (value) => (/^-?\d{1,20}$/.test(String(value)) ? String(value) : '');
 
   function configure() {
     enabled = new Set((document.documentElement?.getAttribute('data-yemax-privacy') || '').split(' '));
@@ -30,9 +45,11 @@
     const key = chat + '/' + mid;
     const record = cache.get(key) || fallback;
     cache.delete(key);
-    document.dispatchEvent(new CustomEvent('yemax:removed', {
-      detail: JSON.stringify({chat, mid, record})
-    }));
+    document.dispatchEvent(
+      new CustomEvent('yemax:removed', {
+        detail: JSON.stringify({ chat, mid, record }),
+      })
+    );
   }
 
   function remember(chat, msg) {
@@ -40,8 +57,10 @@
     if (!chat || !mid) return;
     const key = chat + '/' + mid;
     const text = typeof msg.text === 'string' ? msg.text : '';
-    const attachments = Array.isArray(msg.attaches) ? msg.attaches.map(a => a?._type).filter(t => /^[A-Z_]{1,40}$/.test(t)) : [];
-    const record = {text, attachments, sender:id(msg.sender), time:Number(msg.time)};
+    const attachments = Array.isArray(msg.attaches)
+      ? msg.attaches.map((a) => a?._type).filter((t) => /^[A-Z_]{1,40}$/.test(t))
+      : [];
+    const record = { text, attachments, sender: id(msg.sender), time: Number(msg.time) };
     if (['REMOVED', 'DELETED'].includes(msg.status) || msg.deleted === true) {
       removed(chat, mid, text ? record : null);
       return;
@@ -57,9 +76,12 @@
     if (!enabled.has('antiDelete') || typeof event.data !== 'string') return;
     if (!/"opcode"\s*:\s*(49|64|66|67|128|140|142)\b/.test(event.data)) return;
     try {
-      const frame = JSON.parse(event.data.replace(/"(?:\\.|[^"\\])*"|(-?\d{16,})(?=\s*[,}\]])/g,
-        (token, integer) => integer ? '"' + integer + '"' : token));
-      const {opcode, payload:p, cmd, seq} = frame;
+      const frame = JSON.parse(
+        event.data.replace(/"(?:\\.|[^"\\])*"|(-?\d{16,})(?=\s*[,}\]])/g, (token, integer) =>
+          integer ? '"' + integer + '"' : token
+        )
+      );
+      const { opcode, payload: p, cmd, seq } = frame;
       if (!p || (cmd !== 0 && cmd !== 1)) return;
       const requests = historyRequests.get(this);
       const chat = id(p.chatId ?? p.message?.chatId ?? (opcode === 49 ? requests?.get(seq) : null));
@@ -82,10 +104,10 @@
       } else if ([64, 67, 128].includes(opcode)) {
         remember(chat, p.message || p);
       }
-    } catch {   }
+    } catch {}
   }
 
-  WebSocket.prototype.send = function(data) {
+  WebSocket.prototype.send = function (data) {
     if (!sockets.has(this)) {
       if (!/^wss:\/\/(?:api|ws-api)\.(?:oneme|max)\.ru\/websocket(?:[/?]|$)/i.test(this.url)) {
         return nativeSend.apply(this, arguments);
@@ -97,7 +119,7 @@
     if (!enabled.size || enabled.has('')) return nativeSend.apply(this, arguments);
     if (typeof data === 'string' && /"opcode"\s*:\s*(1|49|50|65)\b/.test(data)) {
       try {
-        const {opcode, cmd, payload, seq} = JSON.parse(data);
+        const { opcode, cmd, payload, seq } = JSON.parse(data);
         if (cmd === 0 && payload) {
           if (opcode === 50 && payload.type === 'READ_MESSAGE' && enabled.has('ghostRead')) return;
           if (opcode === 65 && enabled.has(activity.get(payload.type))) return;
@@ -110,7 +132,7 @@
             pending.set(seq, id(payload.chatId));
           }
         }
-      } catch {   }
+      } catch {}
     }
     return nativeSend.call(this, data);
   };

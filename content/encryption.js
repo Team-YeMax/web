@@ -83,7 +83,7 @@
           textarea.masked{-webkit-text-security:disc}
           textarea:focus,button:focus-visible{outline:2px solid var(--yemax-accent,#007aff)}
           small,p{display:block;font-size:13px;line-height:18px;color:var(--text-secondary,#aaa);margin:8px 0 0}
-          p{color:#ee9944}p:empty{display:none}
+          p{color:color-mix(in srgb,#ee9944 55%,var(--text-primary,#fff))}p:empty{display:none}
         </style>
         <header><label for="ym-keys">Ключи шифрования</label>
           <button type="button" aria-label="Показать ключи" title="Показать ключи">

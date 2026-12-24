@@ -84,4 +84,4 @@
 
 ## Лицензия
 
-[MIT](LICENSE) © TeamYe
+[AGPL-3.0](LICENSE) © TeamYe

@@ -80,7 +80,16 @@
 
 ### Как выходит релиз
 
-Увеличьте `version` в [manifest.json](manifest.json) и отправьте изменения в `main`. [GitHub Actions](.github/workflows/release.yml) проверит JavaScript, соберёт `yemax-browser.zip` и опубликует [релиз](https://github.com/Team-YeMax/web/releases) с тегом версии. Уже опубликованные файлы сохранятся.
+Увеличьте `version` в [manifest.json](manifest.json) и отправьте коммит в `main`. Обычный пуш в ветку не запускает сборку. Для выпуска создайте на нужном коммите новый тег вида `vX.Y.Z` и отправьте его на GitHub. Номер после `v` должен совпадать с версией проекта.
+
+Пример для версии `1.11.9`
+
+```bash
+git tag v1.11.9
+git push origin v1.11.9
+```
+
+[GitHub Actions](.github/workflows/release.yml) проверит JavaScript и опубликует `yemax-browser.zip` в Releases. Перенос или удаление тега не запускает сборочные задания.
 
 ## Лицензия
 

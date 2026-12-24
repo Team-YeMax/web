@@ -1,16 +1,13 @@
 name: YeMax browser
 on:
   push:
-    branches: [main]
-    tags: ['v*']
-  pull_request:
-  workflow_dispatch:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
 permissions:
   contents: read
 jobs:
   package:
-    outputs:
-      tag: ${{ steps.version.outputs.tag }}
+    if: github.event.created == true
     runs-on: ubuntu-latest
     steps:
       - name: Check out event commit (SHA-256)
@@ -25,11 +22,10 @@ jobs:
           fi
           git checkout --detach "$GITHUB_SHA"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-      - id: version
+      - name: Check release tag and package extension
         run: |
           version=$(node -p "require('./manifest.json').version")
-          echo "tag=v$version" >> "$GITHUB_OUTPUT"
-          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
             echo "Expected v$version"
             exit 1
           fi
@@ -41,11 +37,10 @@ jobs:
           name: extension
           path: yemax-browser.zip
   release:
-    if: github.event_name == 'push'
     concurrency:
-      group: publish-${{ needs.package.outputs.tag }}
+      group: publish-${{ github.ref_name }}
     env:
-      TAG: ${{ needs.package.outputs.tag }}
+      TAG: ${{ github.ref_name }}
     needs: package
     runs-on: ubuntu-latest
     permissions:
@@ -64,4 +59,4 @@ jobs:
             exit 0
           fi
           test -s yemax-browser.zip
-          gh release create "$TAG" yemax-browser.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "YeMax Browser $TAG" --generate-notes
+          gh release create "$TAG" yemax-browser.zip --repo "$GITHUB_REPOSITORY" --verify-tag --title "YeMax Browser $TAG" --generate-notes

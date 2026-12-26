@@ -1,4 +1,5 @@
 importScripts('archive.js');
+importScripts('content/banner-worker.js');
 
 const USER_AGENT_PRESETS = Object.freeze({
   firefox: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:162.0) Gecko/20100101 Firefox/162.0',
@@ -31,6 +32,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   noAds: true,
   hideSferumFolder: false,
   showProfileId: true,
+  showBanners: true,
   showRegistrationDate: true,
   snowEffect: false,
   userAgentPreset: USER_AGENT_DEFAULT_PRESET,
@@ -105,6 +107,7 @@ function normalizeSettings(raw) {
         : DEFAULT_SETTINGS.hideSferumFolder,
     showProfileId:
       typeof source.showProfileId === 'boolean' ? source.showProfileId : DEFAULT_SETTINGS.showProfileId,
+    showBanners: source.showBanners !== false,
     showRegistrationDate:
       typeof source.showRegistrationDate === 'boolean'
         ? source.showRegistrationDate

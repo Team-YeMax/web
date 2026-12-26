@@ -186,6 +186,35 @@ button.ym-lock {
     filter 0.12s ease;
 }
 
+.ym-banner-static { position: relative; }
+.ym-banner-host { isolation: isolate; }
+.ym-banner-host > img.ym-banner {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  width: 100%;
+  max-height: none;
+  object-fit: cover;
+  object-position: center;
+  pointer-events: none;
+  user-select: none;
+  mask-image: linear-gradient(black var(--fade), transparent 100%);
+  -webkit-mask-image: linear-gradient(black var(--fade), transparent 100%);
+}
+a.ym-banner-edit {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:0 20px;
+  min-height:56px;
+  background:var(--background-secondary,#25262d);
+  color:var(--text-primary,#fff);
+  border-radius:16px;
+  text-decoration:none;
+  font-size:16px;
+}
+.ym-banner-edit::after { content:'›'; color:var(--text-secondary,#999); font-size:24px; }
+
 .yemax-profile-details {
   display: grid;
   gap: 24px;

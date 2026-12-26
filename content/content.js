@@ -90,6 +90,7 @@
     noAds: true,
     hideSferumFolder: false,
     showProfileId: true,
+    showBanners: true,
     showRegistrationDate: true,
     userAgentPreset: USER_AGENT_DEFAULT_PRESET,
     userAgentCustom: '',
@@ -252,6 +253,7 @@
     settings.noAds = normalizeBoolean(source.noAds, DEFAULTS.noAds);
     settings.hideSferumFolder = normalizeBoolean(source.hideSferumFolder, DEFAULTS.hideSferumFolder);
     settings.showProfileId = normalizeBoolean(source.showProfileId, DEFAULTS.showProfileId);
+    settings.showBanners = source.showBanners !== false;
     settings.showRegistrationDate = normalizeBoolean(
       source.showRegistrationDate,
       DEFAULTS.showRegistrationDate
@@ -2429,6 +2431,7 @@
               <h2 class="section-title">В профиле пользователя</h2>
             </div>
             <section class="card" aria-label="В профиле пользователя">
+              ${privacySwitch('showBanners','Баннеры')}
               <label class="row" for="yemenyu-opt-profile-id">
                 <span class="row-title">ID пользователя</span>
                 <span class="toggle">
@@ -2996,6 +2999,7 @@
         'noAds',
         'hideSferumFolder',
         'showProfileId',
+        'showBanners',
         'showRegistrationDate',
         'snowEffect',
       ].includes(key)
@@ -4075,11 +4079,13 @@
 
   function renderProfileDetails() {
     const stale = new Set(document.querySelectorAll('.yemax-profile-details'));
-    function render(anchor, id) {
-      if (!anchor || !/^[1-9]\d{0,19}$/.test(id)) return;
+    const profiles = new Map();
+    const owner = getUserIdSync() || badgeViewerId;
+    function render(anchor, id, editing = false) {
+      if (!anchor || (!editing && (!/^[1-9]\d{0,19}$/.test(id) || !(settings.showProfileId || settings.showRegistrationDate)))) return;
       const registered = badgeDirectory.get(id)?.registered;
       const date = registered ? registrationMonth.format(registered) : 'Неизвестна';
-      const key = [settings.showProfileId ? id : '', settings.showRegistrationDate ? date : ''].join('|');
+      const key = [editing,settings.showProfileId ? id : '', settings.showRegistrationDate ? date : ''].join('|');
       let details = anchor.nextElementSibling;
       if (!details?.classList.contains('yemax-profile-details')) {
         details = document.createElement('div');
@@ -4090,27 +4096,46 @@
       if (details.dataset.profile === key) return;
       details.dataset.profile = key;
       const cards = [];
-      if (settings.showProfileId) cards.push(profileCard('ID пользователя', id, true));
-      if (settings.showRegistrationDate) cards.push(profileCard('Примерная дата регистрации', date));
+      if (editing) {
+        const link = document.createElement('a');
+        link.className = 'ym-banner-edit';
+        link.textContent = 'Баннеры';
+        link.href = 'https://max.ru/SimpleMaxBot?startapp';
+        link.rel = 'noreferrer';
+        cards.push(link);
+      }
+      if (id && settings.showProfileId) cards.push(profileCard('ID пользователя', id, true));
+      if (id && settings.showRegistrationDate) cards.push(profileCard('Примерная дата регистрации', date));
       details.replaceChildren(...cards);
     }
-    if (settings.showProfileId || settings.showRegistrationDate) {
+    if (settings.showBanners || settings.showProfileId || settings.showRegistrationDate || location.pathname === '/:settings/profile') {
       for (const name of document.querySelectorAll('header .titleWrapper .name')) {
         const header = name.closest('header');
         if (header.querySelector('#main-header-title, [aria-label^="Открыть профиль"]')) continue;
         const title = name.closest('.titleWrapper').textContent;
         if (/\d\s*(?:участник|подписчик|members?\b|subscribers?\b)/i.test(title)) continue;
-        render(profileCardAnchor(header), resolveProfileId(header, name));
+        const id = resolveProfileId(header, name);
+        if (settings.showBanners && id) profiles.set(header,id);
+        render(profileCardAnchor(header), id);
       }
       if (location.pathname === '/:settings/profile') {
         const fields = document.querySelectorAll('main input:not([type="file"]):not([type="hidden"])');
         if (fields.length >= 2) {
           let row = fields[1];
           while (!row.parentElement.contains(fields[0])) row = row.parentElement;
-          render(row, badgeViewerId || getUserIdSync());
+          render(row, owner, true);
         }
       }
     }
+    if (settings.showBanners && owner) {
+      for (const cell of document.querySelectorAll('.settingsTab .cell--highlighted')) profiles.set(cell,owner);
+      if (location.pathname === '/:settings/profile') {
+        const avatar = document.querySelector('main .avatarImage, main .avatarWrapper, main .avatar');
+        const head = avatar?.closest('header, .cell, .profileHeader') || avatar?.parentElement;
+        if (head) profiles.set(head,owner);
+      }
+    }
+    globalThis.syncYeMaxBanners?.(profiles);
     stale.forEach((element) => element.remove());
   }
 

@@ -214,6 +214,18 @@
     return { ok: true, requestId };
   }
 
+  window.addEventListener('click', async (event) => {
+    if (!event.isTrusted || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const url = 'https://max.ru/SimpleMaxBot?startapp';
+    if (event.target.closest?.('a.ym-banner-edit')?.href !== url) return;
+    event.preventDefault();
+    try {
+      const { navStore } = await loadProfileModules();
+      if (typeof navStore.openLink === 'function' && await navStore.openLink(url) !== false) return;
+    } catch {}
+    location.assign(url);
+  });
+
   document.addEventListener('yemenyu:open-profile', (event) => {
     let payload = null;
     try {

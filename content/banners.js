@@ -1,5 +1,13 @@
 globalThis.syncYeMaxBanners = (() => {
   const views = new Map();
+  const detached = new MutationObserver(() => {
+    for (const [header,view] of views) {
+      if (header.isConnected) continue;
+      view.dispose();
+      views.delete(header);
+    }
+    if (!views.size) detached.disconnect();
+  });
   function mount(header,avatar,id) {
     const image = new Image();
     image.className = 'ym-banner';
@@ -7,6 +15,13 @@ globalThis.syncYeMaxBanners = (() => {
     image.setAttribute('aria-hidden','true');
     image.decoding = 'async';
     let visible = false, disposed = false, loading = false, next = 0, timer, url;
+    let frame = 0;
+    function scheduleLayout() {
+      if (!frame && image.isConnected) frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (!disposed && image.isConnected) layout();
+      });
+    }
     function layout() {
       const area = header.getBoundingClientRect();
       const face = avatar.getBoundingClientRect();
@@ -16,13 +31,16 @@ globalThis.syncYeMaxBanners = (() => {
       image.style.setProperty('--fade', Math.max(0,bottom-face.height/2) + 'px');
     }
     function hide() {
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
       image.remove();
       image.removeAttribute('src');
       header.classList.remove('ym-banner-static','ym-banner-host');
     }
     function refresh() {
       clearTimeout(timer);
-      if (disposed || !header.isConnected || !visible || document.hidden) return hide();
+      if (disposed) return;
+      if (!header.isConnected || !visible || document.hidden) return hide();
       if (url && !image.isConnected) {
         if (getComputedStyle(header).position === 'static') header.classList.add('ym-banner-static');
         header.classList.add('ym-banner-host');
@@ -45,12 +63,12 @@ globalThis.syncYeMaxBanners = (() => {
         refresh();
       });
     }
-    image.onerror = () => { url = null; hide(); };
+    image.onerror = () => { if (!disposed && image.hasAttribute('src')) { url = null; hide(); } };
     const identity = () => [header.querySelector('.titleWrapper .name')?.textContent,
       avatar.getAttribute('src'), avatar.querySelector('img')?.getAttribute('src')].join('|');
     const initial = identity();
     const changes = new MutationObserver(() => {
-      if (!header.contains(avatar) || identity() !== initial) {
+      if (!disposed && (!header.contains(avatar) || identity() !== initial)) {
         views.get(header)?.dispose();
         views.delete(header);
       }
@@ -61,19 +79,21 @@ globalThis.syncYeMaxBanners = (() => {
       refresh();
     });
     observer.observe(header);
-    const resize = new ResizeObserver(layout);
+    const resize = new ResizeObserver(scheduleLayout);
     resize.observe(header);
     resize.observe(avatar);
     document.addEventListener('visibilitychange',refresh);
-    document.addEventListener('scroll',layout,true);
+    header.addEventListener('scroll',scheduleLayout);
     return {avatar,id,dispose() {
       disposed = true;
+      url = null;
+      image.onerror = null;
       clearTimeout(timer);
       observer.disconnect();
       changes.disconnect();
       resize.disconnect();
       document.removeEventListener('visibilitychange',refresh);
-      document.removeEventListener('scroll',layout,true);
+      header.removeEventListener('scroll',scheduleLayout);
       hide();
     }};
   }
@@ -86,11 +106,13 @@ globalThis.syncYeMaxBanners = (() => {
       const old = views.get(header);
       if (old?.id === id && old.avatar === avatar) continue;
       old?.dispose();
+      if (!views.size) detached.observe(document,{subtree:true,childList:true});
       views.set(header,mount(header,avatar,id));
     }
     for (const header of stale) {
       views.get(header).dispose();
       views.delete(header);
     }
+    if (!views.size) detached.disconnect();
   };
 })();

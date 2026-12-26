@@ -1,13 +1,18 @@
 name: YeMax browser
 on:
   push:
-    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+    branches: [main]
+    tags: ['v*']
+    paths: ['manifest.json']
+  workflow_dispatch:
 
 permissions:
   contents: read
 jobs:
   package:
-    if: github.event.created == true
+    if: github.ref == 'refs/heads/main' || github.ref_type == 'tag'
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out event commit (SHA-256)
@@ -16,19 +21,19 @@ jobs:
           set -euo pipefail
           git init --object-format=sha256 .
           git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
-          git fetch --no-tags --depth=1 origin "$GITHUB_REF"
-          if [[ "$(git rev-parse 'FETCH_HEAD^{commit}')" != "$GITHUB_SHA" ]]; then
-            git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
-          fi
-          git checkout --detach "$GITHUB_SHA"
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach 'FETCH_HEAD^{commit}'
       - name: Check release tag and package extension
+        id: version
         run: |
+          set -euo pipefail
           version=$(node -p "require('./manifest.json').version")
-          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
             echo "Expected v$version"
             exit 1
           fi
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
           for file in background.js archive.js content/*.js; do node --check "$file"; done
           git archive --format=zip -o yemax-browser.zip HEAD manifest.json background.js archive.js content icons rules
           unzip -t yemax-browser.zip
@@ -38,9 +43,9 @@ jobs:
           path: yemax-browser.zip
   release:
     concurrency:
-      group: publish-${{ github.ref_name }}
+      group: publish-${{ needs.package.outputs.tag }}
     env:
-      TAG: ${{ github.ref_name }}
+      TAG: ${{ needs.package.outputs.tag }}
     needs: package
     runs-on: ubuntu-latest
     permissions:
@@ -59,4 +64,9 @@ jobs:
             exit 0
           fi
           test -s yemax-browser.zip
+          if [[ "$GITHUB_REF_TYPE" == branch ]]; then
+            gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --silent ||
+              gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" --silent
+            test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)" = "$GITHUB_SHA"
+          fi
           gh release create "$TAG" yemax-browser.zip --repo "$GITHUB_REPOSITORY" --verify-tag --title "YeMax Browser $TAG" --generate-notes

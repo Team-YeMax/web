@@ -29,22 +29,33 @@
   ]);
   let enabled = new Set();
   const cache = new Map();
+  let retained = 0;
+  function forget(key) {
+    const record = cache.get(key);
+    if (!record) return;
+    retained -= record.text.length + record.attachments.length * 40;
+    cache.delete(key);
+  }
+  function clearCache() {
+    cache.clear();
+    retained = 0;
+  }
   const historyRequests = new WeakMap();
   const id = (value) => (/^-?\d{1,20}$/.test(String(value)) ? String(value) : '');
 
   function configure() {
     enabled = new Set((document.documentElement?.getAttribute('data-yemax-privacy') || '').split(' '));
-    if (!enabled.has('antiDelete')) cache.clear();
+    if (!enabled.has('antiDelete')) clearCache();
   }
   document.addEventListener('yemax:privacy', configure);
-  document.addEventListener('yemax:clear-cache', () => cache.clear());
+  document.addEventListener('yemax:clear-cache', clearCache);
   configure();
 
   function removed(chat, mid, fallback) {
     if (!chat || !mid) return;
     const key = chat + '/' + mid;
     const record = cache.get(key) || fallback;
-    cache.delete(key);
+    forget(key);
     document.dispatchEvent(
       new CustomEvent('yemax:removed', {
         detail: JSON.stringify({ chat, mid, record }),
@@ -67,9 +78,10 @@
     }
     if (!text && !attachments.length && msg.link?.type === 'FORWARD') attachments.push('FORWARD');
     if (!text && !attachments.length) return;
-    cache.delete(key);
+    forget(key);
     cache.set(key, record);
-    if (cache.size > 10000) cache.delete(cache.keys().next().value);
+    retained += text.length + attachments.length * 40;
+    while (cache.size > 10000 || retained > 8 * 1024 * 1024) forget(cache.keys().next().value);
   }
 
   function receive(event) {

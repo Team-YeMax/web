@@ -1,4 +1,3 @@
-// Runs in the extension service worker, never in the MAX page.
 (() => {
   const limit = 5242880;
   const pending = new Map();
@@ -55,10 +54,12 @@
         if (size > limit) return {};
         parts.push(value);
       }
-      const bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
-      const [type,w,h] = dimensions(bytes);
+      const source = new Blob(parts);
+      parts.length = 0;
+      const prefix = new Uint8Array(await source.slice(0,24).arrayBuffer());
+      const [type,w,h] = dimensions(prefix[0] === 255 ? new Uint8Array(await source.arrayBuffer()) : prefix);
       if (!w || !h || Math.max(w,h) > 7680) return {};
-      const blob = new Blob(parts,{type});
+      const blob = source.slice(0,size,type);
       const scale = Math.min(1,1280/Math.max(w,h));
       const bitmap = await createImageBitmap(blob,{resizeWidth:Math.max(1,Math.round(w*scale)),
         resizeHeight:Math.max(1,Math.round(h*scale))});

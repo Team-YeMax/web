@@ -17,7 +17,10 @@
   const route = () => location.pathname;
   function configure(value) {
     const keys = Array.isArray(value?.keys) ? value.keys : [fallback];
-    config = { enabled: !!value?.enabled && readable(keys), keys };
+    const enabled = !!value?.enabled && readable(keys);
+    if (config?.enabled === enabled && config.keys.length === keys.length &&
+        keys.every((key, index) => key === config.keys[index])) return;
+    config = { enabled, keys };
     cipher = config.enabled ? createYeMaxCipher(keys) : null;
     if (!cipher) locked.clear();
     schedule();
@@ -333,6 +336,7 @@
 
   function scan() {
     queued = false;
+    if (document.hidden) return;
     const el = cipher ? findEditor() : null;
     if (el !== editor || (el && (bar.dataset.chat !== route() || !bar.isConnected))) mount(el);
     for (const [node, entry] of rendered) {
@@ -383,6 +387,23 @@
     mark.setAttribute('aria-label', mark.title);
     clock.prepend(mark);
   }
-  new MutationObserver(schedule).observe(document, { subtree: true, childList: true, characterData: true });
+  const observer = new MutationObserver(schedule);
+  function syncVisibility() {
+    observer.disconnect();
+    if (document.hidden) {
+      mount(null);
+      pending.clear();
+      for (const [node, entry] of rendered) {
+        if (node.data === entry.display) node.data = entry.packet;
+        entry.mark.remove();
+      }
+      rendered.clear();
+      return;
+    }
+    observer.observe(document, { subtree: true, childList: true, characterData: true });
+    schedule();
+  }
+  document.addEventListener('visibilitychange', syncVisibility);
+  syncVisibility();
   window.addEventListener('popstate', schedule);
 })();

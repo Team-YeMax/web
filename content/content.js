@@ -4080,7 +4080,9 @@
   function renderProfileDetails() {
     const stale = new Set(document.querySelectorAll('.yemax-profile-details'));
     const profiles = new Map();
-    const owner = getUserIdSync() || badgeViewerId;
+    const editingProfile = location.pathname === '/:settings/profile';
+    const settingsCells = settings.showBanners ? document.querySelectorAll('.settingsTab .cell--highlighted') : [];
+    const owner = editingProfile || settingsCells.length ? getUserIdSync() || badgeViewerId : '';
     function render(anchor, id, editing = false) {
       if (!anchor || (!editing && (!/^[1-9]\d{0,19}$/.test(id) || !(settings.showProfileId || settings.showRegistrationDate)))) return;
       const registered = badgeDirectory.get(id)?.registered;
@@ -4108,7 +4110,7 @@
       if (id && settings.showRegistrationDate) cards.push(profileCard('Примерная дата регистрации', date));
       details.replaceChildren(...cards);
     }
-    if (settings.showBanners || settings.showProfileId || settings.showRegistrationDate || location.pathname === '/:settings/profile') {
+    if (settings.showBanners || settings.showProfileId || settings.showRegistrationDate || editingProfile) {
       for (const name of document.querySelectorAll('header .titleWrapper .name')) {
         const header = name.closest('header');
         if (header.querySelector('#main-header-title, [aria-label^="Открыть профиль"]')) continue;
@@ -4118,7 +4120,7 @@
         if (settings.showBanners && id) profiles.set(header,id);
         render(profileCardAnchor(header), id);
       }
-      if (location.pathname === '/:settings/profile') {
+      if (editingProfile) {
         const fields = document.querySelectorAll('main input:not([type="file"]):not([type="hidden"])');
         if (fields.length >= 2) {
           let row = fields[1];
@@ -4128,8 +4130,8 @@
       }
     }
     if (settings.showBanners && owner) {
-      for (const cell of document.querySelectorAll('.settingsTab .cell--highlighted')) profiles.set(cell,owner);
-      if (location.pathname === '/:settings/profile') {
+      for (const cell of settingsCells) profiles.set(cell,owner);
+      if (editingProfile) {
         const avatar = document.querySelector('main .avatarImage, main .avatarWrapper, main .avatar');
         const head = avatar?.closest('header, .cell, .profileHeader') || avatar?.parentElement;
         if (head) profiles.set(head,owner);
@@ -4237,9 +4239,10 @@
       window.clearTimeout(badgeAnnotateTimer);
       badgeAnnotateTimer = 0;
       if (document.hidden) return;
+      scheduleBadgeAnnotation();
       refreshDirectory();
       requestBadges(false);
-      badgeDirectoryTimer = window.setInterval(refreshDirectory, 4000);
+      badgeDirectoryTimer = window.setInterval(refreshDirectory, 15000);
       badgeRefreshTimer = window.setInterval(() => requestBadges(false), BADGES_TTL_MS);
     }
     syncBadgeTimers();

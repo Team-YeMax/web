@@ -210,12 +210,25 @@
     );
   }
   let replay;
-  async function intercept(event) {
-    if (replay || !cipher || !locked.has(route())) return;
+  function findSend(el) {
+    for(let root=el.parentElement;root && !root.matches('main,body');root=root.parentElement){
+      const send=[...root.querySelectorAll(sendSelector)].find(btn=>isSend(btn)&&!btn.disabled&&btn.getClientRects().length);
+      if(send)return send;
+    }
+  }
+  globalThis.yeComposer={findEditor,read,findSend,submit:(el,command)=>{
+    if(el!==findEditor())return;
+    return intercept(null,command);
+  }};
+  async function intercept(event,selection) {
+    const encrypted=!!cipher && locked.has(route());
+    if (replay || (!encrypted && !selection && !globalThis.yeAddons?.active())) return;
+    if(event?.type==='keydown' && event.key!=='Enter')return;
     const el = findEditor();
     if (!el) return;
     let button;
-    if (event.type === 'keydown') {
+    if(selection)button=findSend(el);
+    else if (event.type === 'keydown') {
       if (
         !el.contains(event.target) ||
         event.key !== 'Enter' ||
@@ -230,28 +243,38 @@
       if (!isSend(button) || !scope?.contains(button)) return;
     } else if (!event.target.contains(el)) return;
     const text = read(el);
+    const command=selection||globalThis.yeAddons?.match(text);
+    if(!encrypted&&!command&&!busy)return;
     if (!text.trim() && !busy) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    if (busy || event.repeat) return;
+    event?.preventDefault();
+    event?.stopImmediatePropagation();
+    if (busy || event?.repeat || (command && event && !event.isTrusted)) return;
     const chat = route(),
       current = cipher;
-    const matches = () => current === cipher && chat === route() && locked.has(chat) && el === findEditor();
+    const matches = () => current === cipher && chat === route() && encrypted === (!!cipher && locked.has(chat)) && el === findEditor();
     busy = true;
     bar?.setAttribute('aria-busy', 'true');
     try {
-      if (!compatible(config.keys)) {
+      if (encrypted && !compatible(config.keys)) {
         alert('Отправка остановлена. Проверьте формат ключей в настройках шифрования.');
         return;
       }
-      const packet = await current.seal(text);
+      let output=text;
+      if(command){
+        try{output=await globalThis.yeAddons.run(command)}
+        catch(error){
+          if(matches()&&read(el)===text)globalThis.yeAddons.error(el,error.message);
+          return;
+        }
+        if(!matches()||read(el)!==text)return;
+      }
+      const packet = encrypted ? await current.seal(output) : output;
       if (!matches() || read(el) !== text) return;
       replaceText(el, packet);
       await new Promise((resolve) => setTimeout(resolve, 60));
       if (!matches() || read(el) !== packet) return;
       const options = { bubbles: true, cancelable: true, composed: true };
-      if (button && !button.isConnected)
-        button = [...el.closest('main').querySelectorAll(sendSelector)].find(isSend);
+      if (command || (button && !button.isConnected)) button=findSend(el);
       replay = button
         ? new MouseEvent('click', options)
         : new KeyboardEvent('keydown', {
@@ -260,13 +283,13 @@
             code: 'Enter',
             keyCode: 13,
             which: 13,
-            ctrlKey: event.ctrlKey,
-            metaKey: event.metaKey,
+            ctrlKey: event?.ctrlKey,
+            metaKey: event?.metaKey,
           });
       (button || el).dispatchEvent(replay);
     } catch (error) {
       alert(
-        error instanceof RangeError
+        !encrypted ? 'Не удалось отправить результат команды.' : error instanceof RangeError
           ? 'Слишком длинное сообщение. Разделите его на части.'
           : 'Не удалось зашифровать сообщение. Отправка остановлена.'
       );
@@ -326,6 +349,7 @@
         try {
           await renderMessage(target, entry);
         } catch (error) {
+          globalThis.yeLog?.('Ошибка отображения сообщения');
           console.error('[YeMax] Failed to render message', error);
         }
       }

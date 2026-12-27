@@ -186,8 +186,55 @@ button.ym-lock {
     filter 0.12s ease;
 }
 
+[data-ym-picture] > *, [data-ym-picture]::before, [data-ym-picture]::after {
+  display: none !important;
+}
+[data-ym-picture] {
+  --ym-picture-size: min(100%, 24px);
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+[data-ym-picture]:is(.icon, [data-icon]):not(svg) {
+  background-image: none;
+}
+
+[data-ym-picture="mask"] {
+  background: currentColor !important;
+  -webkit-mask: var(--ym-picture) center / var(--ym-picture-size) var(--ym-picture-size) no-repeat !important;
+  mask: var(--ym-picture) center / var(--ym-picture-size) var(--ym-picture-size) no-repeat !important;
+}
+[data-ym-picture="color"] {
+  background: var(--ym-picture) center / var(--ym-picture-size) var(--ym-picture-size) no-repeat !important;
+  -webkit-mask: none !important;
+  mask: none !important;
+}
+
+canvas[data-ym-picture], img[data-ym-picture] { object-position: -9999px -9999px !important; }
 .ym-banner-static { position: relative; }
-.ym-banner-host { isolation: isolate; }
+.ym-banner-host { isolation: isolate; overflow: visible !important; }
+.ym-banner-host > img.ym-banner { max-width:none !important; border-radius:0 !important; }
+.ym-banner-bar {
+  isolation: isolate;
+  overflow: visible !important;
+  background: transparent !important;
+  border-bottom-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  color: white !important;
+}
+.ym-banner-bar::before, .ym-banner-bar::after { content: none !important; }
+.ym-banner-bar > img.ym-banner-strip {
+  position: absolute;
+  max-width: none !important;
+  max-height: none !important;
+  border-radius: 0 !important;
+  object-fit: cover;
+  object-position: center;
+  pointer-events: none;
+  user-select: none;
+  z-index: -1;
+}
+.ym-banner-bar :is(button,[role="button"],h1,h2,.title) {color:white !important;}
 .ym-banner-host > img.ym-banner {
   position: absolute;
   inset: 0 0 auto;
@@ -198,22 +245,53 @@ button.ym-lock {
   object-position: center;
   pointer-events: none;
   user-select: none;
-  mask-image: linear-gradient(black var(--fade), transparent 100%);
-  -webkit-mask-image: linear-gradient(black var(--fade), transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom,
+    black calc(100% - var(--fade)),
+    rgb(0 0 0 / 96%) calc(100% - var(--fade) * .875),
+    rgb(0 0 0 / 84%) calc(100% - var(--fade) * .75),
+    rgb(0 0 0 / 68%) calc(100% - var(--fade) * .625),
+    rgb(0 0 0 / 50%) calc(100% - var(--fade) * .5),
+    rgb(0 0 0 / 32%) calc(100% - var(--fade) * .375),
+    rgb(0 0 0 / 16%) calc(100% - var(--fade) * .25),
+    rgb(0 0 0 / 4%) calc(100% - var(--fade) * .125),
+    transparent 100%);
 }
 a.ym-banner-edit {
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  padding:0 20px;
-  min-height:56px;
-  background:var(--background-secondary,#25262d);
-  color:var(--text-primary,#fff);
-  border-radius:16px;
-  text-decoration:none;
-  font-size:16px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 56px;
+  padding: 0 16px;
+  border-radius: 16px;
+  background: var(--background-secondary, #25262d);
+  color: var(--text-primary, #fff);
+  text-decoration: none;
+  font: inherit;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 500;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 160ms ease;
 }
-.ym-banner-edit::after { content:'›'; color:var(--text-secondary,#999); font-size:24px; }
+a.ym-banner-edit::after {
+  content: "";
+  flex: 0 0 20px;
+  height: 20px;
+  background: var(--text-secondary, #999);
+  opacity: .65;
+  clip-path: polygon(36% 25%, 42% 19%, 73% 50%, 42% 81%, 36% 75%, 61% 50%);
+}
+a.ym-banner-edit:hover {
+  background-color: color-mix(in srgb, var(--background-secondary, #25262d) 96%, currentColor);
+}
+a.ym-banner-edit:active {
+  background-color: color-mix(in srgb, var(--background-secondary, #25262d) 91%, currentColor);
+}
+@media (prefers-reduced-motion: reduce) {
+  a.ym-banner-edit { transition: none; }
+}
 
 .yemax-profile-details {
   display: grid;
@@ -260,13 +338,65 @@ button.yemax-profile-card {
   cursor: pointer;
 }
 
-.yemax-profile-card > svg {
+[data-ym-phone-copy] { isolation:isolate; }
+[data-ym-phone-copy]:not([style*="position"]) { position:relative; }
+[data-ym-phone-copy="icon"] {
+  background-image:none !important;
+  mask:none !important;
+  min-width:22px;
+  min-height:22px;
+}
+[data-ym-phone-copy="icon"] > *,
+[data-ym-phone-copy="row"] :is(svg,canvas,.icon,[data-icon],[data-ym-picture]) {
+  opacity:0 !important;
+}
+[data-ym-phone-copy="icon"]::before { content:none !important; }
+[data-ym-phone-copy]::after {
+  content:"" !important;
+  position:absolute;
+  pointer-events:none;
+  top:50%;
+  left:50%;
+  transform:translate(-50%,-50%);
+  z-index:1;
+}
+[data-ym-phone-copy="row"]::after {
+  left:auto;
+  right:20px;
+  transform:translateY(-50%);
+}
+[data-ym-phone-copy]::after,
+[data-ym-copy] {
+  display:block !important;
+  width:22px !important;
+  height:22px !important;
+  flex:0 0 22px;
+  background:var(--text-themed,var(--yemax-accent,#007aff)) !important;
+  mask:var(--ym-copy) center/contain no-repeat !important;
+}
+[data-ym-copy] > *, [data-ym-copy]::before, [data-ym-copy]::after {display:none !important}
+.ym-dock-relative {position:relative !important}
+[data-ym-original] {opacity:0 !important}
+[data-ym-dock]::before {
+  content:"" !important;
+  position:absolute !important;
+  inset:auto !important;
+  left:50% !important;
+  top:var(--ym-dock-y) !important;
+  transform:translate(-50%,-50%) !important;
+  width:24px !important;
+  height:24px !important;
+  pointer-events:none;
+  background:currentColor !important;
+  mask:var(--ym-dock-image) center/contain no-repeat !important;
+}
+[data-ym-dock="color"]::before {mask:none !important;background:var(--ym-dock-image) center/contain no-repeat !important}
+.yemax-profile-card > [data-ym-copy] {
   grid-area: 1 / 2 / 3 / 3;
   align-self: center;
   width: 22px;
   height: 22px;
   margin-inline-end: 5px;
-  transform: scaleX(-1);
   color: var(--text-themed, var(--yemax-accent, #007aff));
 }
 

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YeMax",
-  "version": "1.12.3",
+  "version": "1.13.0",
   "description": "YeMax (Йеменю): блокировка рекламы и аналитики в MAX Web, User-Agent, шрифт, бейджи, снег и антиудаление сообщений.",
   "minimum_chrome_version": "111",
   "icons": {
@@ -70,7 +70,8 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "icons/supporter.gif"
+        "icons/supporter.gif",
+        "icons/icon128.png"
       ],
       "matches": [
         "https://web.max.ru/*"
@@ -98,6 +99,10 @@
         "content/cipher.js",
         "content/encryption.js",
         "content/banners.js",
+        "content/addons/ui.js",
+        "content/addons/package.js",
+        "content/solar.js",
+        "content/yeicons.js",
         "content/content.js"
       ],
       "css": [
@@ -105,5 +110,8 @@
       ],
       "run_at": "document_start"
     }
-  ]
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  }
 }

@@ -1,5 +1,11 @@
 importScripts('archive.js');
 importScripts('content/banner-worker.js');
+importScripts('content/addons/host.js');
+try {
+  importScripts('content/addons/package.js', 'content/addons/engine.js', 'content/addons/quickjs.js');
+} catch (error) {
+  console.error('[YeMax] Plugin runtime', error);
+}
 
 const USER_AGENT_PRESETS = Object.freeze({
   firefox: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:162.0) Gecko/20100101 Firefox/162.0',

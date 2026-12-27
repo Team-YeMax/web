@@ -478,6 +478,10 @@
 
   function createDockButton(settingsButton, key) {
     const button = settingsButton.cloneNode(true);
+    for (const icon of button.querySelectorAll('[data-ym-picture]')) {
+      icon.removeAttribute('data-ym-picture');
+      icon.style.removeProperty('--ym-picture');
+    }
     button.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
     const label = dockLabels[key];
     button.id = key === 'menu' ? BTN_ID : BTN_ID + '-' + key;
@@ -1235,6 +1239,26 @@
       .link-row .row-title {
         display: block;
       }
+      [data-yeicons] summary {list-style:none}
+      [data-yeicons] summary::after {content:"";width:7px;height:7px;border:solid var(--ym-muted);border-width:0 2px 2px 0;transform:rotate(45deg)}
+      [data-yeicons] details[open] summary::after {transform:rotate(135deg)}
+      [data-yeicons] label {display:flex;align-items:center;justify-content:space-between;flex:1;cursor:pointer}
+      [data-yeicons] div>label {padding:12px 16px}
+      [data-yeicons] small,.ym-addons small {font-size:13px;color:var(--ym-muted)}
+      [data-yeicons] label small {display:flex;gap:8px;margin-top:5px}
+      [data-yeicons] i {width:20px;height:20px}
+      [data-yeicons] .remove,.ym-addons button:not(.row) {border:none;background:none;cursor:pointer;padding:12px 0;color:var(--yemax-accent)}
+      [data-yeicons] .remove,.ym-addon-error {color:#eb5252}
+      .ym-addon-error:empty {display:none}
+      .ym-addons>details,.ym-addons>div:not(:empty) {padding:12px 16px;overflow-wrap:anywhere}
+      .ym-addons summary {cursor:pointer;font-weight:500;line-height:32px}
+      .ym-addons details small,.ym-addons h3~small {display:block;margin:6px 0}
+      .ym-addons button:not(.row) {margin-right:14px}
+      .ym-addons img {max-width:100%;width:64px;border-radius:10px}
+      .ym-addons pre {white-space:pre-wrap;max-height:200px;overflow:auto}
+      .ym-addons input:not([type]),.ym-addons select,[data-yeicons] select {padding:10px;border:none;border-radius:10px;background:color-mix(in srgb,var(--ym-text) 7%,transparent);color:inherit;max-width:100%}
+      .ym-addons .link-row,[data-yeicons] .add {box-shadow:inset 0 1px color-mix(in srgb,var(--ym-text) 8%,transparent)}
+      .ym-addons .link-row .row-title,[data-yeicons] .add .row-title {color:var(--yemax-accent)}
       .toggle {
         position: relative;
         flex: 0 0 52px;
@@ -2159,6 +2183,38 @@
       .section-header {margin-top:20px}
       .section-title {font-size:15px;font-weight:500}
       .link-row .row-icon {color:var(--yemax-accent)}
+      .screen { --ym-surface:color-mix(in srgb,var(--ym-page) 85%,var(--ym-card));background:var(--ym-surface) }
+      .screen.ym-light {--ym-surface:#edeef2;--ym-card:#fff;--ym-page:#edeef2;--ym-field:#f1f2f5}
+      .screen .topbar {background:transparent;border:0;height:56px;flex-basis:56px}
+      .screen .close {left:10px;right:auto;color:var(--ym-text)}
+      .screen .scroll {padding:4px 14px 24px}
+      .screen .column {max-width:560px}
+      .log-view {margin:0;padding:16px;max-height:42vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.7 monospace;user-select:text}
+      .brand {display:grid;justify-items:center;gap:6px;padding:2px 0 8px}
+      .brand img {width:76px;height:76px;border-radius:20px;margin-bottom:5px}
+      .brand strong {font-size:23px;line-height:28px;font-weight:650}
+      .brand small,.home-links small {display:block;color:var(--ym-muted);font-size:13px;font-weight:400;line-height:16px}
+      .screen .section-header {margin-top:14px;min-height:32px;padding:4px 14px 6px}
+      .screen .section-title {color:var(--yemax-accent,#007aff);font-size:13px;line-height:18px}
+      .home .row {min-height:48px;gap:14px;padding:0 16px}
+      .home .row-title {font-size:15px;line-height:19px}
+      .home .row-icon {margin:0;flex-basis:22px}
+      .home .row-icon svg {width:22px;height:22px}
+      .home .row-chevron {opacity:.45;margin:0}
+      .home .row-chevron svg {width:16px;height:16px}
+      .home .row + .row::before {left:14px;right:14px;opacity:.5}
+      @media (max-width:480px) {
+        .screen .scroll {padding:2px 14px 14px}
+        .home .row-title {font-size:14px}
+        .home .row {gap:12px;padding:0 14px}
+        .home .section-header {margin-top:10px}
+      }
+      .home-links .row-chevron {display:none}
+      .home [data-category-icon] {width:22px;height:22px}
+      @media (prefers-reduced-motion:no-preference) {
+        [data-page]:not([hidden]) {animation:ym-navigate .18s ease-out}
+        @keyframes ym-navigate {from{opacity:0;transform:translateX(12px)}}
+      }
       .radius-card {display:grid;grid-template-columns:48px 1fr auto;align-items:center;gap:8px 14px;padding:16px;margin-bottom:16px;font-size:16px}
       .avatar-demo {grid-row:1/3;display:grid;place-items:center;width:48px;height:48px;background:var(--yemax-accent);color:white}
       #radius-value {font-size:14px;color:var(--ym-muted);font-variant-numeric:tabular-nums}
@@ -2318,17 +2374,124 @@
     `;
   }
 
+  const categories = [
+    ['main', 'Основные', 'settings'],
+    ['appearance', 'Внешний вид', 'paint'],
+    ['chats', 'Чаты', 'message'],
+    ['plugins', 'Плагины', 'app_squircle'],
+    ['other', 'Другое', 'dots_horizontal']
+  ];
+
+  function menuIcon(path) {
+    return `<span class="row-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg></span>`;
+  }
+
+  const logs = [];
+  let logging = false;
+  function refreshLogs() {
+    const view = panelShadow?.querySelector('[data-log-view]');
+    if (!view) return;
+    panelShadow.querySelector('[data-log-enable]').checked = logging;
+    panelShadow.querySelector('[data-log-count]').textContent = logs.length + ' / 200';
+    for (const button of panelShadow.querySelectorAll('[data-log-copy],[data-log-clear]')) {
+      button.disabled = !logs.length;
+    }
+    view.textContent = logs.join('\n') || 'Нет записей';
+  }
+  function recordLog(event) {
+    if (!logging) return;
+    logs.unshift(new Date().toLocaleTimeString('ru-RU') + '  ' + event);
+    if (logs.length > 200) logs.pop();
+    refreshLogs();
+  }
+  globalThis.yeLog = recordLog;
+  function syncLogging(enabled) {
+    logging = enabled === true;
+    if (logging) recordLog('Логирование включено');
+    else refreshLogs();
+  }
+  chrome.storage.local.get('ymLogging', data => {
+    if (!chrome.runtime.lastError) syncLogging(data?.ymLogging);
+  });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.ymLogging) syncLogging(changes.ymLogging.newValue);
+  });
+  function bindLogs(root) {
+    refreshLogs();
+    root.querySelector('[data-log-enable]').onchange = async event => {
+      try {
+        await chrome.storage.local.set({ymLogging:event.target.checked});
+      } catch {
+        refreshLogs();
+        showToast('Не удалось сохранить настройку', 2000);
+      }
+    };
+    root.querySelector('[data-log-clear]').onclick = () => {
+      logs.length = 0;
+      refreshLogs();
+    };
+    root.querySelector('[data-log-copy]').onclick = async () => {
+      const copied = await copyTextToClipboard(logs.join('\n'));
+      showToast(copied ? 'Логи скопированы' : 'Не удалось скопировать логи', 1800);
+    };
+  }
+
+  function bindCategories(root) {
+    const screen = root.querySelector('.screen');
+    const rgb = getComputedStyle(screen).color.match(/\d+/g);
+    if (rgb && Number(rgb[1]) < 135) screen.classList.add('ym-light');
+    const scroll = root.querySelector('.scroll');
+    const title = root.querySelector('#yemenyu-title');
+    const back = root.querySelector('[data-yemenyu-close]');
+    const pages = root.querySelectorAll('[data-page]');
+    let previous, offset = 0;
+    function navigate(id, label) {
+      for (const page of pages) page.hidden = page.dataset.page !== id;
+      title.textContent = label;
+      back.setAttribute('aria-label', id === 'home' ? 'Закрыть Йеменю' : 'Назад');
+      scroll.scrollTop = id === 'home' ? offset : 0;
+    }
+    for (const button of root.querySelectorAll('[data-category]')) {
+      button.onclick = () => {
+        previous = button;
+        offset = scroll.scrollTop;
+        navigate(button.dataset.category, button.querySelector('.row-title').textContent);
+        back.focus({preventScroll:true});
+      };
+    }
+    back.onclick = () => {
+      if (!previous) return closePanel();
+      navigate('home', 'Йеменю');
+      previous.focus({preventScroll:true});
+      previous = null;
+    };
+  }
+
   function panelMarkup() {
     return `
       <div class="screen" role="dialog" aria-modal="true" aria-labelledby="yemenyu-title" data-yemenyu-screen="1">
         <header class="topbar">
           <h1 class="title" id="yemenyu-title">Йеменю</h1>
           <button class="close" type="button" data-yemenyu-close="1" aria-label="Закрыть настройки Йеменю">
-            ${ICONS.close}
+            <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
           </button>
         </header>
         <div class="scroll">
           <div class="column">
+          <div class="home" data-page="home">
+            <div class="brand">
+              <img src="${chrome.runtime.getURL('icons/icon128.png')}" alt="">
+              <strong>YeMax</strong>
+              <small>${currentManifestVersion()}</small>
+            </div>
+            <div class="section-header"><h2 class="section-title">Категории</h2></div>
+            <nav class="card" aria-label="Категории">
+              ${categories.map(([id,label,icon])=>`<button class="row link-row" type="button" data-category="${id}">
+                <span class="row-icon" data-category-icon="${icon}" aria-hidden="true"></span><span class="row-title">${label}</span>
+                <span class="row-chevron" aria-hidden="true">${ICONS.chevron}</span>
+              </button>`).join('')}
+            </nav>
+            <div class="section-header"><h2 class="section-title">Ссылки</h2></div>
             <section class="update-banner" data-yemenyu-update-banner hidden>
               <div class="update-banner-head">
                 <span class="update-banner-icon" aria-hidden="true">${ICONS.refresh}</span>
@@ -2343,24 +2506,25 @@
               </div>
             </section>
 
-            <section class="card" aria-label="Ссылки и обновления">
+            <section class="card home-links" aria-label="Ссылки и обновления">
               <a class="row link-row" href="${TELEGRAM_CHANNEL_URL}" target="_blank" rel="noopener noreferrer">
-                <span class="row-icon row-icon--telegram" aria-hidden="true"></span>
-                <span class="row-title">Telegram-канал</span>
+                ${menuIcon('M4 9h6l9-5v16l-9-5H4zM6 15l2 6h3l-2-6M10 9v6')}
+                <span class="row-title">Канал<small>@YeMaxMod</small></span>
                 <span class="row-chevron" aria-hidden="true">${ICONS.chevron}</span>
               </a>
               <button class="row link-row" type="button" data-yemenyu-update-check>
-                <span class="row-icon" aria-hidden="true">${ICONS.refresh}</span>
+                ${menuIcon('M12 3v12m-5-5 5 5 5-5M4 15v2q0 4 4 4h8q4 0 4-4v-2')}
                 <span class="row-title">Проверить обновления</span>
                 <span class="row-chevron" aria-hidden="true">${ICONS.chevron}</span>
               </button>
               <button class="row link-row" type="button" data-yemenyu-support-open>
-                <span class="row-icon" aria-hidden="true">${supporterBadgeMarkup()}</span>
+                ${menuIcon('M12 21S2 15 2 9a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 6-10 12-10 12Z')}
                 <span class="row-title">Поддержать проект</span>
                 <span class="row-chevron" aria-hidden="true">${ICONS.chevron}</span>
               </button>
             </section>
-
+          </div>
+          <div data-page="main" hidden>
             <div class="section-header">
               <h2 class="section-title">Основные</h2>
             </div>
@@ -2379,89 +2543,7 @@
                   <span class="handle" aria-hidden="true"></span>
                 </span>
               </label>
-              <label class="row" for="yemenyu-opt-hide-sferum">
-                <span class="row-title">Скрыть папку «Сферум»</span>
-                <span class="toggle">
-                  <input id="yemenyu-opt-hide-sferum" type="checkbox" role="switch" data-setting="hideSferumFolder">
-                  <span class="handle" aria-hidden="true"></span>
-                </span>
-              </label>
             </section>
-
-            <div class="section-header"><h2 class="section-title">Шифрование</h2></div>
-            <section class="card privacy-card" aria-label="Шифрование">
-              <label class="row">
-                <span class="row-title">Замок в поле сообщения<small>Закройте замок в чате, чтобы шифровать текст перед отправкой.</small></span>
-                <span class="toggle"><input type="checkbox" role="switch" data-encryption disabled><span class="handle" aria-hidden="true"></span></span>
-              </label>
-              <div data-keys hidden></div>
-            </section>
-            <div class="section-header"><h2 class="section-title">Антиудаление</h2></div>
-            <section class="card privacy-card" aria-label="Антиудаление">
-              ${privacySwitch('antiDelete', 'Сохранять удалённые сообщения')}
-              <div class="deleted-control">
-                <div class="deleted-control-head">
-                  <label for="deleted-opacity">Непрозрачность</label>
-                  <output for="deleted-opacity" data-yemenyu-deleted-opacity-value></output>
-                </div>
-                <input class="deleted-slider" id="deleted-opacity" type="range" min="10" max="100" step="5" data-yemenyu-deleted-opacity>
-                <div class="yemax-deleted-bubble preview">Удалённое сообщение <span class="yemax-deleted-mark">${DELETED_TRASH_SVG}</span></div>
-              </div>
-              <details class="archive">
-                <summary>Архив <span data-yemenyu-deleted-count></span></summary>
-                <div class="archive-list"></div>
-                <div class="archive-nav"><button type="button" class="archive-prev">Новее</button><button type="button" class="archive-more">Старее</button></div>
-              </details>
-              <button type="button" data-yemenyu-deleted-clear>Очистить базу сообщений</button>
-              <div role="status" data-yemenyu-deleted-status></div>
-            </section>
-            <p class="dock-help">На этом устройстве сохраняются текст и тип вложения, если MAX передал сообщение до удаления. Отключение сохраняет архив.</p>
-            <div class="section-header"><h2 class="section-title">Призрак</h2></div>
-            <section class="card privacy-card" aria-label="Призрак">
-              ${Object.entries(ghostOptions)
-                .map(([key, [label, hint]]) => privacySwitch(key, label, hint))
-                .join('')}
-            </section>
-            <p class="dock-help">Только в MAX Web. Другие устройства, вход и действия в чате могут выдать активность.</p>
-
-            <div class="section-header">
-              <h2 class="section-title">Редактирование нижней панели</h2>
-            </div>
-            <section class="card dock-list" aria-label="Вкладки панели">
-              ${dockKeys
-                .map(
-                  (key) => `<div class="row" data-tab="${key}">
-                ${dockIcon(key)}<span class="row-title">${dockLabels[key]}</span>
-                <button type="button" data-move="-1" aria-label="${dockLabels[key]} выше">${ICONS.chevron}</button>
-                <button type="button" data-move="1" aria-label="${dockLabels[key]} ниже">${ICONS.chevron}</button>
-                <label class="toggle"><input type="checkbox" role="switch" aria-label="Показывать ${dockLabels[key]}"><span class="handle"></span></label>
-              </div>`
-                )
-                .join('')}
-            </section>
-            <div class="dock-help">Порядок общий для нижней и боковой панели. Если скроете Йеменю, нажмите значок YeMax в браузере.</div>
-            <button type="button" class="dock-reset">Восстановить панель</button>
-            <div class="section-header">
-              <h2 class="section-title">В профиле пользователя</h2>
-            </div>
-            <section class="card" aria-label="В профиле пользователя">
-              ${privacySwitch('showBanners','Баннеры')}
-              <label class="row" for="yemenyu-opt-profile-id">
-                <span class="row-title">ID пользователя</span>
-                <span class="toggle">
-                  <input id="yemenyu-opt-profile-id" type="checkbox" role="switch" data-setting="showProfileId">
-                  <span class="handle" aria-hidden="true"></span>
-                </span>
-              </label>
-              <label class="row" for="yemenyu-opt-registration">
-                <span class="row-title">Примерная дата регистрации</span>
-                <span class="toggle">
-                  <input id="yemenyu-opt-registration" type="checkbox" role="switch" data-setting="showRegistrationDate">
-                  <span class="handle" aria-hidden="true"></span>
-                </span>
-              </label>
-            </section>
-
             <div class="section-header">
               <h2 class="section-title">Профиль по ID</h2>
             </div>
@@ -2475,7 +2557,6 @@
               </form>
               <div class="profile-id-status" data-yemenyu-id-status aria-live="polite"></div>
             </section>
-
             <div class="section-header" id="yemenyu-ua-heading">
               <h2 class="section-title">User-Agent</h2>
             </div>
@@ -2502,10 +2583,21 @@
                 </div>
               </div>
             </section>
-
+          </div>
+          <div data-page="appearance" hidden>
             <div class="section-header">
               <h2 class="section-title">Внешний вид</h2>
             </div>
+            <section class="card" style="margin-bottom:12px">
+              <label class="row" for="yemenyu-opt-hide-sferum">
+                <span class="row-title">Скрыть папку «Сферум»</span>
+                <span class="toggle">
+                  <input id="yemenyu-opt-hide-sferum" type="checkbox" role="switch" data-setting="hideSferumFolder">
+                  <span class="handle" aria-hidden="true"></span>
+                </span>
+              </label>
+            </section>
+            <section class="card" data-yeicons style="margin-bottom:12px"></section>
             <section class="card radius-card">
               <span class="avatar-demo" aria-hidden="true">${dockIcon('contacts')}</span>
               <label for="avatar-radius">Скругление аватарок</label>
@@ -2563,8 +2655,101 @@
               <input id="yemenyu-font-custom" class="font-custom-input" type="text" maxlength="${FONT_CUSTOM_MAX_LENGTH}" placeholder="Например: Inter, Roboto, Manrope" data-yemenyu-font-input="1" autocomplete="off" spellcheck="false">
               <p class="font-custom-hint">Название должно совпадать с системным шрифтом устройства</p>
             </div>
+            <div class="section-header">
+              <h2 class="section-title">Редактирование нижней панели</h2>
+            </div>
+            <section class="card dock-list" aria-label="Вкладки панели">
+              ${dockKeys
+                .map(
+                  (key) => `<div class="row" data-tab="${key}">
+                ${dockIcon(key)}<span class="row-title">${dockLabels[key]}</span>
+                <button type="button" data-move="-1" aria-label="${dockLabels[key]} выше">${ICONS.chevron}</button>
+                <button type="button" data-move="1" aria-label="${dockLabels[key]} ниже">${ICONS.chevron}</button>
+                <label class="toggle"><input type="checkbox" role="switch" aria-label="Показывать ${dockLabels[key]}"><span class="handle"></span></label>
+              </div>`
+                )
+                .join('')}
+            </section>
+            <div class="dock-help">Порядок общий для нижней и боковой панели. Если скроете Йеменю, нажмите значок YeMax в браузере.</div>
+            <button type="button" class="dock-reset">Восстановить панель</button>
+            <div class="section-header">
+              <h2 class="section-title">В профиле пользователя</h2>
+            </div>
+            <section class="card" aria-label="В профиле пользователя">
+              ${privacySwitch('showBanners','Баннер')}
+              <label class="row" for="yemenyu-opt-profile-id">
+                <span class="row-title">ID пользователя</span>
+                <span class="toggle">
+                  <input id="yemenyu-opt-profile-id" type="checkbox" role="switch" data-setting="showProfileId">
+                  <span class="handle" aria-hidden="true"></span>
+                </span>
+              </label>
+              <label class="row" for="yemenyu-opt-registration">
+                <span class="row-title">Примерная дата регистрации</span>
+                <span class="toggle">
+                  <input id="yemenyu-opt-registration" type="checkbox" role="switch" data-setting="showRegistrationDate">
+                  <span class="handle" aria-hidden="true"></span>
+                </span>
+              </label>
+            </section>
 
-            <p class="hint">Изменения применяются сразу</p>
+          </div>
+          <div data-page="chats" hidden>
+            <div class="section-header"><h2 class="section-title">Шифрование</h2></div>
+            <section class="card privacy-card" aria-label="Шифрование">
+              <label class="row">
+                <span class="row-title">Замок в поле сообщения<small>Закройте замок в чате, чтобы шифровать текст перед отправкой.</small></span>
+                <span class="toggle"><input type="checkbox" role="switch" data-encryption disabled><span class="handle" aria-hidden="true"></span></span>
+              </label>
+              <div data-keys hidden></div>
+            </section>
+            <div class="section-header"><h2 class="section-title">Антиудаление</h2></div>
+            <section class="card privacy-card" aria-label="Антиудаление">
+              ${privacySwitch('antiDelete', 'Сохранять удалённые сообщения')}
+              <div class="deleted-control">
+                <div class="deleted-control-head">
+                  <label for="deleted-opacity">Непрозрачность</label>
+                  <output for="deleted-opacity" data-yemenyu-deleted-opacity-value></output>
+                </div>
+                <input class="deleted-slider" id="deleted-opacity" type="range" min="10" max="100" step="5" data-yemenyu-deleted-opacity>
+                <div class="yemax-deleted-bubble preview">Удалённое сообщение <span class="yemax-deleted-mark">${DELETED_TRASH_SVG}</span></div>
+              </div>
+              <details class="archive">
+                <summary>Архив <span data-yemenyu-deleted-count></span></summary>
+                <div class="archive-list"></div>
+                <div class="archive-nav"><button type="button" class="archive-prev">Новее</button><button type="button" class="archive-more">Старее</button></div>
+              </details>
+              <button type="button" data-yemenyu-deleted-clear>Очистить базу сообщений</button>
+              <div role="status" data-yemenyu-deleted-status></div>
+            </section>
+            <p class="dock-help">На этом устройстве сохраняются текст и тип вложения, если MAX передал сообщение до удаления. Отключение сохраняет архив.</p>
+            <div class="section-header"><h2 class="section-title">Призрак</h2></div>
+            <section class="card privacy-card" aria-label="Призрак">
+              ${Object.entries(ghostOptions)
+                .map(([key, [label, hint]]) => privacySwitch(key, label, hint))
+                .join('')}
+            </section>
+            <p class="dock-help">Только в MAX Web. Другие устройства, вход и действия в чате могут выдать активность.</p>
+          </div>
+          <div data-page="plugins" hidden>
+            <div class="section-header">
+              <h2 class="section-title">Плагины</h2></div>
+            <section class="card" data-addon-panel></section>
+          </div>
+          <div data-page="other" hidden>
+            <div class="section-header"><h2 class="section-title">Логи</h2></div>
+            <section class="card">
+              <label class="row">
+                <span class="row-title">Логирование</span>
+                <span class="toggle"><input type="checkbox" role="switch" data-log-enable><span class="handle"></span></span>
+              </label>
+              <button type="button" class="row link-row" data-log-copy><span class="row-title">Скопировать логи</span></button>
+              <button type="button" class="row link-row" data-log-clear><span class="row-title">Очистить логи</span></button>
+            </section>
+            <p class="dock-help">Последние 200 событий в этой вкладке. При обновлении страницы журнал очищается.</p>
+            <div class="section-header"><h2 class="section-title">Журнал событий</h2><span class="section-note" data-log-count></span></div>
+            <pre class="card log-view" data-log-view></pre>
+          </div>
           </div>
         </div>
         ${supportMarkup()}
@@ -3005,6 +3190,7 @@
   }
 
   function setSetting(key, value) {
+    recordLog('Изменение настройки: ' + key);
     if (
       ![
         'antiDelete',
@@ -3982,6 +4168,8 @@
     insertBadgeInName(nameEl, badge);
   }
 
+  const settingsProfile = '.settingsTab :is(.cell,.cell--highlighted,.profileHeader,[data-testid="profile"]):has(.avatarImage,.avatar,.avatarWrapper,.avatarContainer,[data-testid="avatar"],img[src*="i.oneme.ru/i?"])';
+
   function annotateProfileNameElement(el) {
     if (!el || el.closest(`#${PANEL_ID}`) || el.closest(`#${TOAST_ID}`)) {
       return;
@@ -4065,7 +4253,10 @@
       card.type = 'button';
       card.title = 'Скопировать ID';
       card.setAttribute('aria-label', 'Скопировать ID пользователя ' + value);
-      card.insertAdjacentHTML('beforeend', ICONS.copy);
+      const copy=document.createElement('span');
+      copy.dataset.ymCopy='';
+      copy.setAttribute('aria-hidden','true');
+      card.append(copy);
       card.addEventListener('click', async (event) => {
         event.stopPropagation();
         const copied = await copyTextToClipboard(value);
@@ -4095,7 +4286,7 @@
     const stale = new Set(document.querySelectorAll('.yemax-profile-details'));
     const profiles = new Map();
     const editingProfile = location.pathname === '/:settings/profile';
-    const settingsCells = settings.showBanners ? document.querySelectorAll('.settingsTab .cell--highlighted') : [];
+    const settingsCells = settings.showBanners ? document.querySelectorAll(settingsProfile) : [];
     const owner = editingProfile || settingsCells.length ? getUserIdSync() || badgeViewerId : '';
     function render(anchor, id, editing = false) {
       if (!anchor || (!editing && (!/^[1-9]\d{0,19}$/.test(id) || !(settings.showProfileId || settings.showRegistrationDate)))) return;
@@ -4115,7 +4306,7 @@
       if (editing) {
         const link = document.createElement('a');
         link.className = 'ym-banner-edit';
-        link.textContent = 'Баннеры';
+        link.textContent = 'Баннер';
         link.href = 'https://max.ru/SimpleMaxBot?startapp';
         link.rel = 'noreferrer';
         cards.push(link);
@@ -4125,14 +4316,34 @@
       details.replaceChildren(...cards);
     }
     if (settings.showBanners || settings.showProfileId || settings.showRegistrationDate || editingProfile) {
-      for (const name of document.querySelectorAll('header .titleWrapper .name')) {
-        const header = name.closest('header');
+      for (const name of document.querySelectorAll('header .titleWrapper .name, .profileHeader .titleWrapper .name')) {
+        const header = name.closest('header, .profileHeader');
         if (header.querySelector('#main-header-title, [aria-label^="Открыть профиль"]')) continue;
         const title = name.closest('.titleWrapper').textContent;
         if (/\d\s*(?:участник|подписчик|members?\b|subscribers?\b)/i.test(title)) continue;
-        const id = resolveProfileId(header, name);
+        const explicit = header.dataset.userId || header.querySelector('.avatar[data-user-id]')?.dataset.userId;
+        const id = /^[1-9]\d{0,19}$/.test(explicit) ? explicit : resolveProfileId(header, name);
         if (settings.showBanners && id) profiles.set(header,id);
-        render(profileCardAnchor(header), id);
+        const anchor=profileCardAnchor(header);
+        if(/^(Номер телефона|Phone number)/i.test(anchor.textContent.trim())){
+          const icon=anchor.querySelector('svg,.icon,[data-icon],canvas');
+          if(icon){
+            let holder=icon.matches('svg,canvas')?icon.parentElement:icon;
+            while(holder!==anchor && !holder.parentElement.textContent.trim()){
+              holder=holder.parentElement;
+            }
+            if(holder.textContent.trim())holder=anchor;
+            if(holder.hasAttribute('data-ym-picture')){
+              holder.removeAttribute('data-ym-picture');
+              holder.style.removeProperty('--ym-picture');
+            }
+            if(!holder.hasAttribute('data-ym-phone-copy')){
+              anchor.querySelectorAll('[data-ym-phone-copy]').forEach(node=>node.removeAttribute('data-ym-phone-copy'));
+              holder.dataset.ymPhoneCopy=holder===anchor?'row':'icon';
+            }
+          }
+        }
+        render(anchor, id);
       }
       if (editingProfile) {
         const fields = document.querySelectorAll('main input:not([type="file"]):not([type="hidden"])');
@@ -4151,7 +4362,7 @@
         if (head) profiles.set(head,owner);
       }
     }
-    globalThis.syncYeMaxBanners?.(profiles);
+    globalThis.syncYeMaxBanners?.(profiles, scheduleBadgeAnnotation);
     stale.forEach((element) => element.remove());
   }
 
@@ -4161,13 +4372,16 @@
     if (!badgeDirectoryLoaded || !Object.keys(badges).length) {
       return;
     }
-    document.querySelectorAll('.name').forEach(annotateNameElement);
+    document.querySelectorAll('.settingsTab .yemax-user-badge').forEach(badge=>{
+      if(!badge.closest(settingsProfile))badge.remove();
+    });
+    document.querySelectorAll('.name').forEach(name=>{
+      if(!name.closest('.settingsTab')||name.closest(settingsProfile))annotateNameElement(name);
+    });
     document.querySelectorAll('span.author').forEach(annotateAuthorElement);
-    document
-      .querySelectorAll(
-        '.settingsTab .cell--highlighted .body-strong, .cell--highlighted .content .body-strong'
-      )
-      .forEach(annotateProfileNameElement);
+    for(const cell of document.querySelectorAll(settingsProfile)){
+      annotateProfileNameElement(cell.querySelector('.body-strong'));
+    }
   }
 
   function scheduleBadgeAnnotation() {
@@ -4244,6 +4458,7 @@
       loadBadgeDirectory()
         .then(scheduleBadgeAnnotation)
         .catch((error) => {
+          recordLog('Ошибка загрузки контактов');
           console.error('[YeMax] Failed to load contacts', error);
         });
     }
@@ -4856,7 +5071,7 @@
           return;
         }
       }
-      closePanel();
+      panelShadow?.querySelector('[data-yemenyu-close]').click();
       return;
     }
     if (event.key !== 'Tab' || !panelShadow) {
@@ -5006,6 +5221,7 @@
     finishAccentDrag?.();
     closeSupportSheet();
     const closingPanel = panelShadow;
+    globalThis.yeAddons?.close();
     panelHost.remove();
     panelHost = null;
     panelShadow = null;
@@ -5040,6 +5256,8 @@
     syncScreenBounds();
     (document.body || document.documentElement).appendChild(panelHost);
     bindDockEditor();
+    globalThis.yeAddons?.bind(panelShadow.querySelector('[data-addon-panel]'));
+    globalThis.yeIcons?.bind(panelShadow.querySelector('[data-yeicons]'),radioIndicatorMarkup);
     const radiusInput = panelShadow.querySelector('#avatar-radius');
     radiusInput.oninput = () => {
       settings.avatarRadius = radiusInput.valueAsNumber;
@@ -5058,7 +5276,9 @@
     updateDeletedCount();
 
     const closeButton = panelShadow.querySelector('[data-yemenyu-close]');
-    closeButton.addEventListener('click', closePanel);
+    bindCategories(panelShadow);
+    bindLogs(panelShadow);
+    recordLog('Открыто Йеменю');
     panelShadow.querySelectorAll('input[data-setting]').forEach((input) => {
       input.addEventListener('change', () => {
         setSetting(input.dataset.setting, input.checked);
@@ -5186,10 +5406,7 @@
     if (activeDockButton) {
       activeDockButton.classList.add('button--active');
     }
-    const firstInput = panelShadow.querySelector('input[data-setting]');
-    if (firstInput) {
-      firstInput.focus({ preventScroll: true });
-    }
+    closeButton.focus({ preventScroll: true });
 
     try {
       chrome.storage.sync.get(DEFAULTS, (result) => {

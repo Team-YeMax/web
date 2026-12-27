@@ -37,7 +37,7 @@ jobs:
             exit 1
           fi
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
-          for file in background.js archive.js content/*.js; do node --check "$file"; done
+          for file in background.js archive.js content/*.js content/addons/*.js; do node --check "$file"; done
           git archive --format=zip -o yemax-browser.zip HEAD manifest.json background.js archive.js content icons rules
           unzip -t yemax-browser.zip
           python3 - <<'PY'
@@ -46,6 +46,7 @@ jobs:
               manifest = json.loads(package.read("manifest.json"))
               files = set(package.namelist())
               required = {manifest["background"]["service_worker"], *manifest["icons"].values()}
+              required.update("content/addons/" + name + ".js" for name in ("engine", "host", "package", "quickjs", "runtime"))
               for group in manifest["content_scripts"]:
                   required.update(group.get("js", []), group.get("css", []))
               for rules in manifest["declarative_net_request"]["rule_resources"]:

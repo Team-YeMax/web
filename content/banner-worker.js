@@ -81,7 +81,7 @@
     if (message?.type !== 'yemax:banner' || !sender.url?.startsWith('https://web.max.ru/')) return false;
     const id = message.id;
     if (typeof id !== 'string' || !/^[1-9]\d{0,19}$/.test(id) || BigInt(id) > 18446744073709551615n) return false;
-    if (!pending.has(id)) pending.set(id,load(id).catch(() => ({})).finally(() => pending.delete(id)));
+    if (!pending.has(id)) pending.set(id,load(id).catch(error => ({error:error.name+': '+error.message})).finally(() => pending.delete(id)));
     pending.get(id).then(reply);
     return true;
   });

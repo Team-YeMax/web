@@ -654,7 +654,7 @@
   }
 
   function scheduleEnsureDockButton() {
-    if (dockTimer) {
+    if (!window.document || document.hidden || dockTimer) {
       return;
     }
     dockTimer = window.setTimeout(() => {
@@ -670,6 +670,19 @@
     }
     dockObserver = new MutationObserver(scheduleEnsureDockButton);
     window.addEventListener('resize', scheduleEnsureDockButton);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        dockObserver.disconnect();
+        window.clearTimeout(dockTimer);
+        dockTimer = 0;
+        stopAdObserver();
+        if (archiveKey) resetDeletedView();
+        return;
+      }
+      dockObserver.observe(document.documentElement, { childList: true, subtree: true });
+      scheduleEnsureDockButton();
+      applyNoAds();
+    });
     dockObserver.observe(document.documentElement, { childList: true, subtree: true });
     ensureDockButton();
   }
@@ -725,7 +738,7 @@
   }
 
   function startAdObserver() {
-    if (adObserver || !document.documentElement) {
+    if (document.hidden || adObserver || !document.documentElement) {
       return;
     }
     adObserver = new MutationObserver(scheduleAdSweep);
@@ -4489,7 +4502,7 @@
   }
 
   function syncDeletedGhostsForCurrentChat() {
-    if (!settings.antiDelete) return;
+    if (document.hidden || !settings.antiDelete) return;
     const chat = getCurrentChatKey();
     const content = document.querySelector('.history .scrollListContent');
     const owner = content && archiveOwner();

@@ -15,14 +15,17 @@ jobs:
       tag: ${{ steps.version.outputs.tag }}
     runs-on: ubuntu-latest
     steps:
-      - name: Check out event commit (SHA-256)
+      - name: Check out event commit
         shell: bash
         run: |
           set -euo pipefail
-          git init --object-format=sha256 .
+          format=sha1
+          if [[ ${#GITHUB_SHA} == 64 ]]; then format=sha256; fi
+          git init --object-format="$format" .
           git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
           git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
           git checkout --detach 'FETCH_HEAD^{commit}'
+          test "$(git rev-parse HEAD)" = "$(git rev-parse "${GITHUB_SHA}^{commit}")"
       - name: Check release tag and package extension
         id: version
         run: |
@@ -37,6 +40,19 @@ jobs:
           for file in background.js archive.js content/*.js; do node --check "$file"; done
           git archive --format=zip -o yemax-browser.zip HEAD manifest.json background.js archive.js content icons rules
           unzip -t yemax-browser.zip
+          python3 - <<'PY'
+          import json, zipfile
+          with zipfile.ZipFile("yemax-browser.zip") as package:
+              manifest = json.loads(package.read("manifest.json"))
+              files = set(package.namelist())
+              required = {manifest["background"]["service_worker"], *manifest["icons"].values()}
+              for group in manifest["content_scripts"]:
+                  required.update(group.get("js", []), group.get("css", []))
+              for rules in manifest["declarative_net_request"]["rule_resources"]:
+                  required.add(rules["path"])
+              if required - files:
+                  raise SystemExit(f"Missing files: {sorted(required - files)}")
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: extension

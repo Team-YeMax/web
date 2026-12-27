@@ -23,7 +23,7 @@
     config = { enabled, keys };
     cipher = config.enabled ? createYeMaxCipher(keys) : null;
     if (!cipher) locked.clear();
-    schedule();
+    syncVisibility();
   }
   const ready = chrome.storage.local.get(storageKey).then((data) => configure(data[storageKey]));
   chrome.storage.onChanged.addListener((changes, area) => {
@@ -390,7 +390,7 @@
   const observer = new MutationObserver(schedule);
   function syncVisibility() {
     observer.disconnect();
-    if (document.hidden) {
+    if (document.hidden || !cipher) {
       mount(null);
       pending.clear();
       for (const [node, entry] of rendered) {
@@ -404,6 +404,5 @@
     schedule();
   }
   document.addEventListener('visibilitychange', syncVisibility);
-  syncVisibility();
   window.addEventListener('popstate', schedule);
 })();

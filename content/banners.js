@@ -1,12 +1,16 @@
 globalThis.syncYeMaxBanners = (() => {
   const views = new Map();
-  const detached = new MutationObserver(() => {
-    for (const [header,view] of views) {
-      if (header.isConnected) continue;
-      view.dispose();
-      views.delete(header);
-    }
+  function release(header) {
+    const view = views.get(header);
+    if (!view) return;
+    views.delete(header);
+    view.dispose();
     if (!views.size) detached.disconnect();
+  }
+  const detached = new MutationObserver(() => {
+    for (const header of views.keys()) {
+      if (!header.isConnected) release(header);
+    }
   });
   function mount(header,avatar,id) {
     const image = new Image();
@@ -69,8 +73,7 @@ globalThis.syncYeMaxBanners = (() => {
     const initial = identity();
     const changes = new MutationObserver(() => {
       if (!disposed && (!header.contains(avatar) || identity() !== initial)) {
-        views.get(header)?.dispose();
-        views.delete(header);
+        release(header);
       }
     });
     changes.observe(header,{subtree:true,characterData:true,childList:true,attributes:true,attributeFilter:['src']});
@@ -98,21 +101,20 @@ globalThis.syncYeMaxBanners = (() => {
     }};
   }
   return profiles => {
-    const stale = new Set(views.keys());
+    for (const header of views.keys()) {
+      if (!profiles.has(header)) release(header);
+    }
     for (const [header,id] of profiles) {
       const avatar = header?.querySelector('.avatarImage,.avatar,.avatarWrapper,img[src*="i.oneme.ru/i?"]');
-      if (!avatar || !/^[1-9]\d{0,19}$/.test(id)) continue;
-      stale.delete(header);
+      if (!avatar || !header.isConnected || !/^[1-9]\d{0,19}$/.test(id)) {
+        release(header);
+        continue;
+      }
       const old = views.get(header);
       if (old?.id === id && old.avatar === avatar) continue;
-      old?.dispose();
+      release(header);
       if (!views.size) detached.observe(document,{subtree:true,childList:true});
       views.set(header,mount(header,avatar,id));
     }
-    for (const header of stale) {
-      views.get(header).dispose();
-      views.delete(header);
-    }
-    if (!views.size) detached.disconnect();
   };
 })();

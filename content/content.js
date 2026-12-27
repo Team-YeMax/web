@@ -625,11 +625,12 @@
     for (const key of ['menu', 'chats']) {
       const id = key === 'menu' ? BTN_ID : BTN_ID + '-' + key;
       let button = document.getElementById(id);
-      if (button && (!group.contains(button) || slots.has(key))) {
+      const needed = !slots.has(key) && (key !== 'chats' || compact);
+      if (button && (!group.contains(button) || !needed)) {
         (button.closest('.yemenyu-slot') || button).remove();
         button = null;
       }
-      if (slots.has(key)) continue;
+      if (!needed) continue;
       if (!button) {
         button = createDockButton(settingsButton, key);
         if (first === contacts) first.before(button);

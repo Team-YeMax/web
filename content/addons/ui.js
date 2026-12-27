@@ -147,6 +147,7 @@
   function hide(){
     popup?.remove();popup=menu=anchor=null;
     observer?.disconnect();resize?.disconnect();
+    observer=resize=null;
   }
   async function refresh(){state=await rpc('list');hide();draw()}
   globalThis.yeAddons={
@@ -154,7 +155,7 @@
     run:({id,command,args})=>{hide();return rpc('run',{id,command,args})},
     error:(node,message)=>show(node,message),
     bind(host){panel=host;draw();refresh().catch(report)},
-    close(){panel=status=null}
+    close(){panel=status=null;hide()}
   };
   chrome.storage.onChanged.addListener((changes,area)=>{
     if(area==='local'&&(changes.pluginsEnabled||changes.addonRevision))refresh().catch(report);
@@ -189,7 +190,7 @@
       }
       align();document.body.append(box);
       resize=new ResizeObserver(align);resize.observe(bar);
-      observer=new MutationObserver(()=>{if(!node.isConnected||location.href!==route)hide()});
+      observer=new MutationObserver(()=>{if(!node.isConnected||!bar.isConnected||!box.isConnected||location.href!==route)hide()});
       observer.observe(document.body,{childList:true,subtree:true});
     }
     menu.replaceChildren();
@@ -211,4 +212,6 @@
   document.addEventListener('pointerdown',e=>{if(popup&&popup!==e.target)hide()},true);
   document.addEventListener('keydown',e=>{if(e.key==='Escape')hide()},true);
   window.addEventListener('resize',hide);
+  window.addEventListener('pagehide',hide);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)hide()});
 })();

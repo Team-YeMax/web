@@ -32,10 +32,10 @@ globalThis.syncYeMaxBanners = (() => {
     image.alt = '';
     image.setAttribute('aria-hidden','true');
     image.decoding = 'async';
-    let visible = false, disposed = false, loading = false, next = 0, timer, url;
+    let visible = false, disposed = false, loading = false, next = 0, timer, url, expires = 0;
     let frame = 0, failures = 0;
     function scheduleLayout() {
-      if (!frame && image.isConnected) frame = requestAnimationFrame(() => {
+      if (!disposed && !frame && image.isConnected) frame = requestAnimationFrame(() => {
         frame = 0;
         if (!disposed && image.isConnected) layout();
       });
@@ -44,6 +44,7 @@ globalThis.syncYeMaxBanners = (() => {
     function clearBar(){
       if(!bar)return;
       strip.remove();
+      strip.removeAttribute('src');
       bar.classList.remove('ym-banner-static','ym-banner-bar');
       resize.unobserve(bar);
       scroller.removeEventListener('scroll',scheduleLayout);
@@ -104,7 +105,7 @@ globalThis.syncYeMaxBanners = (() => {
       image.style.left=(panel.left-area.left-header.clientLeft)+'px';
       image.style.width=panel.width+'px';
       if(strip){
-        if(strip.src!==url)strip.src=url;
+        if(!strip.hasAttribute('src'))strip.src=url;
         strip.style.height=Math.max(0,bottom)+'px';
         strip.style.width=image.style.width;
         strip.style.left=(panel.left-box.left-bar.clientLeft)+'px';
@@ -129,7 +130,14 @@ globalThis.syncYeMaxBanners = (() => {
     function refresh() {
       clearTimeout(timer);
       if (disposed) return;
-      if (!header.isConnected || !visible || document.hidden) return hide();
+      if (!header.isConnected) return release(header);
+      if (document.hidden) {
+        if (url) next = 0;
+        url = null;
+        return hide();
+      }
+      if (!visible) return hide();
+      if (url && Date.now() >= expires) { url = null; hide(); }
       if (url && !image.isConnected) {
         if (getComputedStyle(header).position === 'static') header.classList.add('ym-banner-static');
         header.classList.add('ym-banner-host');
@@ -146,6 +154,7 @@ globalThis.syncYeMaxBanners = (() => {
       requestBanner(id).then(result => {
         if (disposed) return;
         loading = false;
+        if (document.hidden) return;
         if (!result?.url && ![404,422].includes(result?.status)) {
           if (!failures) globalThis.yeLog?.('Ошибка загрузки баннера');
           if (!failures) console.warn('[YeMax] Banner unavailable:',result?.error || result?.status || 'worker unavailable');
@@ -153,7 +162,8 @@ globalThis.syncYeMaxBanners = (() => {
           return refresh();
         }
         failures = 0;
-        next = result.status === 422 ? Infinity : Date.now()+60000;
+        next = Date.now()+Math.max(1000,result.refreshAfter||60000);
+        expires = result.expires || next;
         if (url !== result?.url) hide();
         url = result?.url;
         refresh();

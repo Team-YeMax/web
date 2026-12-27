@@ -27,10 +27,13 @@
   })));
   let libraries,queue=Promise.resolve();
   async function action({op,id,file,key,value,command,args}){
-    const items=await get('registry'),{pluginsEnabled:enabled=true}=await chrome.storage.local.get('pluginsEnabled');
-    if(op==='list')return {enabled,items};
+    if(op==='list'){
+      const [items,{pluginsEnabled:enabled=true}]=await Promise.all([get('registry'),chrome.storage.local.get('pluginsEnabled')]);
+      return {enabled,items};
+    }
     if(op==='master'){await chrome.storage.local.set({pluginsEnabled:value===true});return true}
     if(op==='preview'||op==='install'){
+      const items=await get('registry');
       if(items.length>=24||typeof file!=='string'||file.length>11184812)throw Error('Превышен лимит установки');
       const bytes=Uint8Array.from(atob(file),c=>c.charCodeAt(0));
       const {manifest,source,images,settings}=await readYeAddon(new File([bytes],'plugin.yeaddon'));
@@ -38,11 +41,12 @@
       if(op==='preview')return {manifest,images:await art(images)};
       await write(manifest.id,{registry:{manifest,settings,enabled:false},packages:{source,images}});
     }else{
-      const item=items.find(p=>p.manifest.id===id);
+      const item=typeof id==='string' && await get('registry',id);
       if(!item)throw Error('Плагин не установлен');
       if(op==='remove')await write(id,{registry:null,packages:null,data:null});
       else if(op==='images')return art((await get('packages',id)).images);
       else if(op==='run'){
+        const {pluginsEnabled:enabled=true}=await chrome.storage.local.get('pluginsEnabled');
         if(!enabled||!item.enabled)throw Error('Плагин выключен');
         libraries??=await (await fetch(chrome.runtime.getURL('content/addons/runtime.js'))).text();
         const {source}=await get('packages',id);

@@ -25,7 +25,8 @@ const FONT_CUSTOM_MAX_LENGTH = 120;
 
 const BADGES_URL = 'https://hub.mos.ru/ratcraft/max-badges/raw/main/badges.txt';
 const BADGES_STORAGE_KEY = 'yemaxBadges';
-const BADGES_CACHE_MS = 5 * 60 * 1000;
+const BADGES_CACHE_MS = 60 * 60 * 1000;
+const BADGES_MAX_AGE = 30 * 24 * BADGES_CACHE_MS;
 
 const UPDATE_REPO = 'Team-YeMax/web';
 const UPDATE_API_URL = `https://api.github.com/repos/${UPDATE_REPO}/releases/latest`;
@@ -226,6 +227,10 @@ async function fetchBadges(force) {
     try {
       const stored = await chrome.storage.local.get(BADGES_STORAGE_KEY);
       previous = stored[BADGES_STORAGE_KEY] || null;
+      if (previous && Date.now() - (previous.fetchedAt || 0) >= BADGES_MAX_AGE) {
+        previous = null;
+        await chrome.storage.local.remove(BADGES_STORAGE_KEY);
+      }
     } catch (error) {
       previous = null;
     }
@@ -239,7 +244,7 @@ async function fetchBadges(force) {
       return previous;
     }
     try {
-      const response = await fetch(BADGES_URL, { cache: 'no-store' });
+      const response = await fetch(BADGES_URL, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }

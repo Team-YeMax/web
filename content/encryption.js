@@ -302,13 +302,12 @@
   for (const type of ['keydown', 'click', 'submit']) window.addEventListener(type, intercept, true);
 
   const rendered = new Map();
-  let queued = false;
+  let scanTimer = 0;
   const pending = new Set();
   let draining = false;
   function schedule() {
-    if (queued || (!cipher && !editor && !rendered.size)) return;
-    queued = true;
-    setTimeout(scan, 100);
+    if (scanTimer || (!cipher && !editor && !rendered.size)) return;
+    scanTimer = setTimeout(scan, 100);
   }
 
   async function renderMessage(target, entry) {
@@ -359,7 +358,7 @@
   }
 
   function scan() {
-    queued = false;
+    scanTimer = 0;
     if (document.hidden) return;
     const el = cipher ? findEditor() : null;
     if (el !== editor || (el && (bar.dataset.chat !== route() || !bar.isConnected))) mount(el);
@@ -415,6 +414,8 @@
   function syncVisibility() {
     observer.disconnect();
     if (document.hidden || !cipher) {
+      clearTimeout(scanTimer);
+      scanTimer = 0;
       mount(null);
       pending.clear();
       for (const [node, entry] of rendered) {

@@ -137,8 +137,6 @@
       return '';
     }
   })();
-  const TELEGRAM_ICON_DATA_URL =
-    'data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iODAwcHgiIGhlaWdodD0iODAwcHgiIHZpZXdCb3g9IjAgMCAyNCAyNCIgdmVyc2lvbj0iMS4xIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIj4NCiAgICA8dGl0bGU+dGVsZWdyYW1fZmlsbDwvdGl0bGU+DQogICAgPGcgaWQ9Iumhtemdoi0xIiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4NCiAgICAgICAgPGcgaWQ9IkJyYW5kIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgtNjcyLjAwMDAwMCwgLTQ4LjAwMDAwMCkiPg0KICAgICAgICAgICAgPGcgaWQ9InRlbGVncmFtX2ZpbGwiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDY3Mi4wMDAwMDAsIDQ4LjAwMDAwMCkiPg0KICAgICAgICAgICAgICAgIDxwYXRoIGQ9Ik0yNCwwIEwyNCwyNCBMMCwyNCBMMCwwIEwyNCwwIFogTTEyLjU5MzQ5MDEsMjMuMjU3ODQxIEwxMi41ODE5NDAyLDIzLjI1OTUxMzEgTDEyLjUxMDg3NzcsMjMuMjk1MDQzOSBMMTIuNDkxODc5MSwyMy4yOTg3NDY5IEwxMi40OTE4NzkxLDIzLjI5ODc0NjkgTDEyLjQ3NjcxNTIsMjMuMjk1MDQzOSBMMTIuNDA1NjU0OCwyMy4yNTk1MTMxIEMxMi4zOTU4MjI5LDIzLjI1NjM2NjIgMTIuMzg3MDQ5MywyMy4yNTkwMjM1IDEyLjM4MjE0MjEsMjMuMjY0OTA3NCBMMTIuMzc4MDMyMywyMy4yNzU4MzEgTDEyLjM2MDk0MSwyMy43MDMxMDk3IEwxMi4zNjU4OTQ3LDIzLjcyMzQ5OTQgTDEyLjM3NjkwNDgsMjMuNzM1NzEzOSBMMTIuNDgwNDc3NywyMy44MDk2OTMxIEwxMi40OTUzNDkxLDIzLjgxMzYxMzQgTDEyLjQ5NTM0OTEsMjMuODEzNjEzNCBMMTIuNTA3MTE1MiwyMy44MDk2OTMxIEwxMi42MTA2OTAyLDIzLjczNTcxMzkgTDEyLjYyMzI5MzgsMjMuNzE5NjczMyBMMTIuNjIzMjkzOCwyMy43MTk2NzMzIEwxMi42MjY2NTI3LDIzLjcwMzEwOTcgTDEyLjYwOTU2MSwyMy4yNzU4MzEgQzEyLjYwNzU3MjQsMjMuMjY1NzAxMyAxMi42MDEwMTEyLDIzLjI1OTI5OTMgMTIuNTkzNDkwMSwyMy4yNTc4NDEgTDEyLjU5MzQ5MDEsMjMuMjU3ODQxIFogTTEyLjg1ODM5MDYsMjMuMTQ1Mjg2MiBMMTIuODQ0NTQ4NSwyMy4xNDczMDcyIEwxMi42NTk4NDQzLDIzLjIzOTY1OTcgTDEyLjY0OTg4MjIsMjMuMjQ5OTA1MiBMMTIuNjQ5ODgyMiwyMy4yNDk5MDUyIEwxMi42NDcxOTQzLDIzLjI2MTExMTQgTDEyLjY2NTA5NDMsMjMuNjkwNjM4OSBMMTIuNjY5OTM0OSwyMy43MDM0MTc4IEwxMi42Njk5MzQ5LDIzLjcwMzQxNzggTDEyLjY3ODM4NiwyMy43MTA0OTMxIEwxMi44NzkzNDAyLDIzLjgwMzIzODkgQzEyLjg5MTQyODUsMjMuODA2ODk5OSAxMi45MDIyMzMzLDIzLjgwMjk4NzUgMTIuOTA3ODI4NiwyMy43OTUyMjY0IEwxMi45MTE4MjM1LDIzLjc4MTE2MzkgTDEyLjg3NzY3NzcsMjMuMTY2NTMzMSBDMTIuODc1Mjg4MiwyMy4xNTQ1ODk3IDEyLjg2NzQxMDIsMjMuMTQ3MDAxNiAxMi44NTgzOTA2LDIzLjE0NTI4NjIgTDEyLjg1ODM5MDYsMjMuMTQ1Mjg2MiBaIE0xMi4xNDMwNDczLDIzLjE0NzMwNzIgQzEyLjEzMzIxNzgsMjMuMTQyMzkyNSAxMi4xMjIxNzYzLDIzLjE0NTI2MDYgMTIuMTE1NjM2NSwyMy4xNTI1OTU0IEwxMi4xMDk5MTczLDIzLjE2NjUzMzEgTDEyLjA3NTc3MTQsMjMuNzgxMTYzOSBDMTIuMDc1MTMyMywyMy43OTI2NjM5IDEyLjA4MjgwOTksMjMuODAxODYwMiAxMi4wOTI2NDgxLDIzLjgwNDU2NzYgTDEyLjEwODI1NiwyMy44MDMyMzg5IEwxMi4zMDkyMTA2LDIzLjcxMDQ5MzEgTDEyLjMxODY0OTcsMjMuNzAyNDM0NyBMMTIuMzE4NjQ5NywyMy43MDI0MzQ3IEwxMi4zMjI1MDQzLDIzLjY5MDYzODkgTDEyLjM0MDQwMSwyMy4yNjExMTE0IEwxMi4zMzcyNDUsMjMuMjQ4NTE3NiBMMTIuMzM3MjQ1LDIzLjI0ODUxNzYgTDEyLjMyNzc1MzEsMjMuMjM5NjU5NyBMMTIuMTQzMDQ3MywyMy4xNDczMDcyIFoiIGlkPSJNaW5nQ3V0ZSIgZmlsbC1ydWxlPSJub256ZXJvIj4KDTwvcGF0aD4NCiAgICAgICAgICAgICAgICA8cGF0aCBkPSJNMTkuNzc3Myw0LjQyOTg0IEMyMC44NjUyLDMuOTcxNzcgMjIuMDMxNSw0Ljg5MTcgMjEuODM5NCw2LjA1NjM5IEwxOS41NzA1LDE5LjgxMzEgQzE5LjM1MTcsMjEuMTM5NSAxNy44OTQ5LDIxLjkwMDYgMTYuNjc4LDIxLjIzOTYgQzE1LjY1OTcsMjAuNjg2NSAxNC4xNDg5LDE5LjgzNTIgMTIuNzg3MywxOC45NDU1IEMxMi4xMDc0LDE4LjUwMTIgMTAuMDI1NSwxNy4wNzY2IDEwLjI4MTQsMTYuMDYyNSBDMTAuNTAwMiwxNS4xOTU0IDE0LjAwMDEsMTEuOTM3NSAxNi4wMDAxLDEwIEMxNi43ODU3LDkuMjM4OTMgMTYuNDI3OSw4Ljc5OTI2IDE1LjUwMDEsOS41IEMxMy4xOTg1LDExLjIzODMgOS41MDMzMiwxMy44ODEyIDguMjgxMzYsMTQuNjI1IEM3LjIwMzIzLDE1LjI4MTIgNi42NDAzMSwxNS4zOTMyIDUuOTY4ODYsMTUuMjgxMiBDNC43NDI3MywxNS4wNzY5IDMuNjA1OTYsMTQuNzYwNSAyLjY3Nzg4LDE0LjM3NTggQzEuNDIzNTEsMTMuODU1OCAxLjQ4NDYxLDEyLjEzMiAyLjY3NzAzLDExLjYzIEwxOS43NzczLDQuNDI5ODQgWiIgaWQ9Iui3r+W+hCIgZmlsbD0iIzA5MjQ0QiI+Cg08L3BhdGg+DQogICAgICAgICAgICA8L2c+DQogICAgICAgIDwvZz4NCiAgICA8L2c+DQo8L3N2Zz4=';
   const AD_RULES = globalThis.YEMENYU_AD_RULES || { selectors: [] };
 
   const settings = { ...DEFAULTS };
@@ -173,10 +171,11 @@
   let toastShadow = null;
   let toastTimer = 0;
   let badges = {};
+  let badgesFetchedAt = 0;
+  let hasBadges = false;
   let badgeDirectory = new Map();
   let badgeImageDirectory = new Map();
   let badgeAliasDirectory = new Map();
-  let badgeObserver = null;
   let badgeAnnotateTimer = 0;
   let badgeDirectoryTimer = 0;
   let badgeRefreshTimer = 0;
@@ -405,7 +404,6 @@
       String(normalizeDeletedOpacity(settings.deletedOpacity))
     );
 
-    root.style.setProperty('--yemax-telegram-mask', `url("${TELEGRAM_ICON_DATA_URL}")`);
     if (!themeStyleEl || !themeStyleEl.isConnected) {
       themeStyleEl = document.createElement('style');
       themeStyleEl.id = 'yemax-theme-vars';
@@ -1197,11 +1195,6 @@
         width: 24px;
         height: 24px;
       }
-      .row-icon--telegram {
-        background-color: currentColor;
-        -webkit-mask: var(--yemax-telegram-mask) center / 24px 24px no-repeat;
-        mask: var(--yemax-telegram-mask) center / 24px 24px no-repeat;
-      }
       .yemax-supporter {
         display: block;
         width: 24px;
@@ -1875,15 +1868,6 @@
       }
       .update-status--error {
         color: color-mix(in srgb, #ff5757 70%, var(--ym-text));
-      }
-      .hint {
-        margin: 20px 16px 0;
-        font-size: 16px;
-        line-height: 24px;
-        font-weight: 400;
-        color: var(--ym-muted);
-        text-align: left;
-        padding: 0;
       }
       .support-overlay {
         position: absolute;
@@ -4369,7 +4353,7 @@
   function annotateBadges() {
     syncDeletedGhostsForCurrentChat();
     renderProfileDetails();
-    if (!badgeDirectoryLoaded || !Object.keys(badges).length) {
+    if (!badgeDirectoryLoaded || !hasBadges) {
       return;
     }
     document.querySelectorAll('.settingsTab .yemax-user-badge').forEach(badge=>{
@@ -4401,7 +4385,14 @@
           return;
         }
         if (response.badges && typeof response.badges === 'object') {
+          const timestamp = response.fetchedAt || 0;
+          if (timestamp && timestamp === badgesFetchedAt) return;
+          badgesFetchedAt = timestamp;
           badges = response.badges;
+          hasBadges = Object.keys(badges).length > 0;
+          for (const badge of document.querySelectorAll('.yemax-user-badge[data-yemax-badge-user]')) {
+            if (badges[badge.dataset.yemaxBadgeUser] !== badge.dataset.yemaxBadgeComponent) badge.remove();
+          }
           annotateBadges();
         }
       });
@@ -4462,12 +4453,18 @@
           console.error('[YeMax] Failed to load contacts', error);
         });
     }
+    const badgeObserver = new MutationObserver(scheduleBadgeAnnotation);
     function syncBadgeTimers() {
       window.clearInterval(badgeDirectoryTimer);
       window.clearInterval(badgeRefreshTimer);
       window.clearTimeout(badgeAnnotateTimer);
       badgeAnnotateTimer = 0;
+      badgeObserver.disconnect();
       if (document.hidden) return;
+      badgeObserver.observe(document, {
+        childList: true, subtree: true, characterData: true,
+        attributes: true, attributeFilter: ['src']
+      });
       scheduleBadgeAnnotation();
       refreshDirectory();
       requestBadges(false);
@@ -4476,16 +4473,6 @@
     }
     syncBadgeTimers();
     document.addEventListener('visibilitychange', syncBadgeTimers);
-    if (!badgeObserver && document.documentElement) {
-      badgeObserver = new MutationObserver(scheduleBadgeAnnotation);
-      badgeObserver.observe(document.documentElement, {
-        childList: true,
-        subtree: true,
-        characterData: true,
-        attributes: true,
-        attributeFilter: ['src'],
-      });
-    }
     document.addEventListener('click', onPageBadgeClick, true);
     document.addEventListener('keydown', onPageBadgeKeydown, true);
   }
@@ -5239,6 +5226,7 @@
   }
 
   function openPanel(triggerButton) {
+    if (panelHost && !panelHost.isConnected) closePanel();
     if (panelHost && panelHost.isConnected) {
       syncScreenBounds();
       syncPanelInputs();

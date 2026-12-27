@@ -42,6 +42,7 @@
     if(/^(чаты|chats)/i.test(title.trim())||item.id.endsWith('-chats'))return 'message';
     return '';
   }
+  let observedDock=new WeakSet();
   function paintDock(item){
     if(item.closest('.folders .item')!==null&&!item.matches('.folders .item'))return;
     const name=dockName(item);
@@ -58,6 +59,7 @@
         item.style.removeProperty('--ym-dock-y');
         item.classList.remove('ym-dock-relative');
         dockResize.unobserve(item);
+        observedDock.delete(item);
         applied.delete(item);
       }
       return;
@@ -65,6 +67,9 @@
     if(!glyph.hasAttribute('data-ym-original'))glyph.setAttribute('data-ym-original','');
     if(!item.hasAttribute('data-ym-dock')){
       if(getComputedStyle(item).position==='static')item.classList.add('ym-dock-relative');
+    }
+    if(!observedDock.has(item)){
+      observedDock.add(item);
       dockResize.observe(item);
     }
     if(applied.get(item)!==src||!item.style.getPropertyValue('--ym-dock-image')){
@@ -78,7 +83,13 @@
     if(item.style.getPropertyValue('--ym-dock-y')!==y+'px')item.style.setProperty('--ym-dock-y',y+'px');
   }
   const dockResize=new ResizeObserver(entries=>{
-    for(const entry of entries)if(entry.target.isConnected)paintDock(entry.target);
+    for(const {target} of entries){
+      if(target.isConnected)paintDock(target);
+      else {
+        dockResize.unobserve(target);
+        observedDock.delete(target);
+      }
+    }
   });
   function paint(node) {
     if(node.closest('defs,symbol,svg svg,.yemax-user-badge,[data-yemenyu="1"]:not([id$="-chats"])')) return;
@@ -124,8 +135,19 @@
     if(root.matches?.(selector)) paint(root);
     root.querySelectorAll(selector).forEach(paint);
   }
+  const nodes=new Set();
+  let frame=0;
+  function flush(){
+    frame=0;
+    for(const node of nodes){
+      if(!node.isConnected)continue;
+      let parent=node.parentElement;
+      while(parent&&!nodes.has(parent))parent=parent.parentElement;
+      if(!parent)scan(node);
+    }
+    nodes.clear();
+  }
   const observer=new MutationObserver(records=>{
-    const nodes=new Set();
     for(const entry of records) {
       const element=entry.target.nodeType===1?entry.target:entry.target.parentElement;
       if(entry.attributeName==='style'&&!element?.matches('[data-ym-picture],.icon,.icon > *'))continue;
@@ -138,7 +160,7 @@
       if(entry.type==='attributes' && !parent) nodes.add(entry.target);
       for(const node of entry.addedNodes) if(node.nodeType===1) nodes.add(node);
     }
-    for(const node of nodes) if(node.isConnected) scan(node);
+    if(nodes.size&&!frame)frame=requestAnimationFrame(flush);
   });
   let menuHost;
   function paintCategories(){
@@ -180,13 +202,20 @@
     if(value) prefs=value;
     if(!document.documentElement){document.addEventListener('DOMContentLoaded',()=>apply(),{once:true});return}
     observer.disconnect();
+    if(frame)cancelAnimationFrame(frame);
+    frame=0;
+    nodes.clear();
+    dockResize.disconnect();
+    observedDock=new WeakSet();
     paintCategories();
+    if(document.hidden)return;
     const pack=prefs.packs.find(p=>p.id===prefs.active);
     const copy=pack?.images[pack.map.copy]||'data:image/png;base64,'+data[icons.copy];
     document.documentElement.style.setProperty('--ym-copy','url("'+copy+'")');
     scan(document);
     if(prefs.active!=='max') observer.observe(document,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','style','href','xlink:href','aria-label','data-icon']});
   }
+  document.addEventListener('visibilitychange',()=>apply());
   chrome.storage.local.get(key).then(r=>apply(r[key]));
   chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local' && changes[key]) apply(changes[key].newValue)});
   function check(ok){if(!ok) throw Error('Некорректный набор значков')}

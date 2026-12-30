@@ -113,7 +113,7 @@ button.ym-lock {
   border: none;
   border-radius: 50%;
   background: transparent;
-  color: var(--text-secondary, #92949b);
+  color: var(--icon-secondary, var(--text-secondary, #92949b));
   cursor: pointer;
   transition:
     background-color 0.15s,
@@ -129,8 +129,19 @@ button.ym-lock {
 .ym-lock:hover {
   background: #8882;
 }
-.ym-lock[aria-pressed='true'] {
-  color: var(--yemax-accent, #168aff);
+.ym-lock [data-lock-icon] {
+  display: none;
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
+}
+.ym-lock[aria-pressed="false"] [data-lock-icon="privacy_unlock"][style],
+.ym-lock[aria-pressed="true"] [data-lock-icon="privacy"][style] {
+  display: block;
+}
+.ym-lock[aria-pressed="false"] [data-lock-icon="privacy_unlock"][style] ~ svg,
+.ym-lock[aria-pressed="true"] [data-lock-icon="privacy"][style] ~ svg {
+  display: none;
 }
 .ym-lock[aria-busy] {
   opacity: 0.6;

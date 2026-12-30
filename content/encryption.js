@@ -114,6 +114,14 @@
       )
     );
   }
+  function findAttachment(button) {
+    const selector = 'button:is([aria-label*="рикреп"],[title*="рикреп"],[aria-label*="attach" i],.attach,.attachment),[data-icon="attachment"],[data-testid="attach-button"]';
+    for (let root = button.parentElement; root && !root.matches('main,body'); root = root.parentElement) {
+      const attach = root.querySelector(selector);
+      if (!attach) continue;
+      return attach;
+    }
+  }
   let releaseLayout;
   function mount(el) {
     releaseLayout?.();
@@ -128,8 +136,9 @@
     bar.type = 'button';
     bar.className = 'ym-lock';
     bar.dataset.chat = route();
-    bar.innerHTML =
-      '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"><rect x="4" y="10" width="16" height="12" rx="3"/><path/><path d="M12 15v2"/></svg>';
+    bar.innerHTML = '<span data-lock-icon="privacy_unlock"></span><span data-lock-icon="privacy"></span>' +
+      '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path/><path d="M12 15v2"/></svg>';
+    globalThis.yeIcons?.paintLock(bar);
     function refresh() {
       const active = locked.has(route());
       bar.title = active ? 'Отключить шифрование' : 'Включить шифрование';
@@ -158,7 +167,20 @@
     slot.style.setProperty('--ym-start', start + 'px');
     slot.setAttribute('data-ym-inset', '');
     host.append(button);
+    let attach = findAttachment(button);
+    function syncColor() {
+      if (!attach?.isConnected) attach = findAttachment(button);
+      const icon = attach?.querySelector('[data-ym-picture],svg,.icon') || attach;
+      const color = icon ? getComputedStyle(icon).color : '';
+      if (button.style.color !== color) button.style.color = color;
+    }
+    const theme = new MutationObserver(syncColor);
+    for (const root of [document.documentElement, document.body]) {
+      theme.observe(root, {attributes:true, attributeFilter:['class','style','data-theme']});
+    }
+    syncColor();
     function align() {
+      syncColor();
       const base = host.getBoundingClientRect();
       const area = slot.getBoundingClientRect();
       const input = el.getBoundingClientRect();

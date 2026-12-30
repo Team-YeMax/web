@@ -5,7 +5,7 @@
   const simple = s=>norm(s).replace(/^(?:max_|svg_|icon_|ic_|media3_icon_)+/,'').replace(/(_\d+(?:x\d+)?|_avd|_animated|_filled|_fill|_outline|_mini|_linear|_bold|_regular|_line)+$/g,'');
   const groups = [
     'paint palette brush theme','app_squircle apps plugins puzzle','settings gear cog settings_2','message chats chat messages chat_round_dots message_circle message_square comments',
-    'users contacts people users_group_rounded','call calls phone phone_rounded','privacy lock','microphone mic voice',
+    'users contacts people users_group_rounded','call calls phone phone_rounded','privacy lock lock_closed closed_lock','privacy_unlock unlock lock_open open_lock','microphone mic voice',
     'cross x close cancel','delete trash trash_2','attachment attach paperclip clip','search magnifier magnifying_glass',
     'dots_vertical more menu kebab more_vertical','dots_horizontal ellipsis more_horizontal','arrow_left back chevron_left',
     'arrow_right next','smile_happy smile emoji emoticons','notifications bell','user person profile','ic_add_button_28 add plus create',
@@ -92,7 +92,7 @@
     }
   });
   function paint(node) {
-    if(node.closest('defs,symbol,svg svg,.yemax-user-badge,[data-yemenyu="1"]:not([id$="-chats"])')) return;
+    if(node.closest('.ym-lock,defs,symbol,svg svg,.yemax-user-badge,[data-yemenyu="1"]:not([id$="-chats"])')) return;
     const use=node.querySelector('use');
     const btn=node.closest('button,[role="button"]');
     const label=(btn?.getAttribute('aria-label')||btn?.title||btn?.querySelector('.title')?.textContent||btn?.textContent||'').trim().toLowerCase();
@@ -165,11 +165,16 @@
   let menuHost;
   function paintCategories(){
     const host=menuHost?.deref();
-    if(!host?.isConnected)return;
+    if(host?.isConnected)paintSlots(host.getRootNode().querySelectorAll('[data-category-icon]'));
+  }
+  function paintLock(button){
+    paintSlots(button.querySelectorAll('[data-lock-icon]'));
+  }
+  function paintSlots(slots){
     const pack=prefs.packs.find(p=>p.id===prefs.active);
     const aliases={paint:['palette','brush','theme'],app_squircle:['apps','plugins','puzzle','grid_fill']};
-    for(const slot of host.getRootNode().querySelectorAll('[data-category-icon]')){
-      const name=slot.dataset.categoryIcon;
+    for(const slot of slots){
+      const name=slot.dataset.categoryIcon||slot.dataset.lockIcon;
       const names=[name,...(aliases[name]||[]),...candidates(name)];
       const mapped=names.find(key=>pack&&Object.hasOwn(pack.map,key));
       const custom=mapped&&pack.images[pack.map[mapped]];
@@ -191,6 +196,10 @@
           }
         }
       }
+      if(!src && slot.dataset.lockIcon && (prefs.active==='max'||(pack&&prefs.fallback==='max'))){
+        slot.removeAttribute('style');
+        continue;
+      }
       src||='data:image/png;base64,'+data[icons[name]];
       const image='url("'+src+'") center / contain no-repeat';
       const colored=custom&&pack.tint===false;
@@ -209,6 +218,7 @@
     observedDock=new WeakSet();
     paintCategories();
     if(document.hidden)return;
+    document.querySelectorAll('button.ym-lock').forEach(paintLock);
     const pack=prefs.packs.find(p=>p.id===prefs.active);
     const copy=pack?.images[pack.map.copy]||'data:image/png;base64,'+data[icons.copy];
     document.documentElement.style.setProperty('--ym-copy','url("'+copy+'")');
@@ -278,7 +288,7 @@
     if(!images.length) throw Error('Нет совместимых значков');
     return {id:crypto.randomUUID(),name:m.name,tint:m.tintable!==false,map,images};
   }
-  globalThis.yeIcons={bind(host,radio){
+  globalThis.yeIcons={paintLock,bind(host,radio){
     menuHost=new WeakRef(host);
     paintCategories();
     const panel=host;

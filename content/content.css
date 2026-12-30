@@ -256,16 +256,20 @@ canvas[data-ym-picture], img[data-ym-picture] { object-position: -9999px -9999px
   object-position: center;
   pointer-events: none;
   user-select: none;
+}
+
+.ym-banner-host > img.ym-banner,
+.ym-banner-bar > img.ym-banner-strip {
   -webkit-mask-image: linear-gradient(to bottom,
-    black calc(100% - var(--fade)),
-    rgb(0 0 0 / 96%) calc(100% - var(--fade) * .875),
-    rgb(0 0 0 / 84%) calc(100% - var(--fade) * .75),
-    rgb(0 0 0 / 68%) calc(100% - var(--fade) * .625),
-    rgb(0 0 0 / 50%) calc(100% - var(--fade) * .5),
-    rgb(0 0 0 / 32%) calc(100% - var(--fade) * .375),
-    rgb(0 0 0 / 16%) calc(100% - var(--fade) * .25),
-    rgb(0 0 0 / 4%) calc(100% - var(--fade) * .125),
-    transparent 100%);
+    #000000ff 16%, #000000fe 18.5%, #000000fc 21%, #000000f9 23.5%,
+    #000000f4 26%, #000000ee 28.5%, #000000e7 31%, #000000e0 33.5%,
+    #000000d7 36%, #000000ce 38.5%, #000000c4 41%, #000000b9 43.5%,
+    #000000ae 46%, #000000a3 48.5%, #00000097 51%, #0000008b 53.5%,
+    #0000007f 56%, #00000074 58.5%, #00000068 61%, #0000005c 63.5%,
+    #00000051 66%, #00000046 68.5%, #0000003b 71%, #00000031 73.5%,
+    #00000028 76%, #0000001f 78.5%, #00000018 81%, #00000011 83.5%,
+    #0000000b 86%, #00000006 88.5%, #00000003 91%, #00000001 93.5%,
+    #00000000 96%);
 }
 a.ym-banner-edit {
   box-sizing: border-box;

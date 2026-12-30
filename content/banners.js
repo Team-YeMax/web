@@ -111,13 +111,13 @@ globalThis.syncYeMaxBanners = (() => {
         strip.style.left=(panel.left-box.left-bar.clientLeft)+'px';
         strip.style.top=(top-box.top-bar.clientTop)+'px';
         const edge=Math.max(box.bottom,scroller.getBoundingClientRect().top);
-        strip.style.clipPath='inset('+Math.max(0,box.top-top)+'px 0 '+Math.max(0,face.bottom-edge-1)+'px)';
+        strip.style.clipPath='inset('+Math.max(0,box.top-top)+'px 0 '+Math.max(0,face.bottom-edge)+'px)';
         strip.hidden=!face.height || face.bottom<box.bottom;
         bar.classList.toggle('ym-banner-bar',!strip.hidden);
-      }
+        image.style.clipPath=strip.hidden?'':'inset('+Math.max(0,edge-top)+'px 0 0)';
+      } else image.style.removeProperty('clip-path');
       image.hidden = !face.height || bottom <= 0;
       image.style.height = Math.max(0,bottom) + 'px';
-      image.style.setProperty('--fade', Math.max(0,Math.min(bottom * 0.8,face.height * 0.9)) + 'px');
     }
     function hide() {
       if (frame) cancelAnimationFrame(frame);

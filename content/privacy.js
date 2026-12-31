@@ -43,9 +43,10 @@
   const historyRequests = new WeakMap();
   const id = (value) => (/^-?\d{1,20}$/.test(String(value)) ? String(value) : '');
 
+  const tracking = () => enabled.has('antiDelete') || enabled.has('editHistory');
   function configure() {
     enabled = new Set((document.documentElement?.getAttribute('data-yemax-privacy') || '').split(' '));
-    if (!enabled.has('antiDelete')) clearCache();
+    if (!tracking()) clearCache();
   }
   document.addEventListener('yemax:privacy', configure);
   document.addEventListener('yemax:clear-cache', clearCache);
@@ -63,10 +64,15 @@
     );
   }
 
-  function remember(chat, msg) {
+  const seconds=()=>document.documentElement?.hasAttribute('data-ym-seconds');
+  function remember(chat, msg, live=false) {
     const mid = id(msg?.id);
     if (!chat || !mid) return;
     const key = chat + '/' + mid;
+    if(seconds()&&Number.isSafeInteger(msg.time)){
+      document.dispatchEvent(new CustomEvent('ym-message-time',{detail:JSON.stringify([key,msg.time])}));
+    }
+    if(!tracking())return;
     const text = typeof msg.text === 'string' ? msg.text : '';
     const attachments = Array.isArray(msg.attaches)
       ? msg.attaches.map((a) => a?._type).filter((t) => /^[A-Z_]{1,40}$/.test(t))
@@ -78,6 +84,13 @@
     }
     if (!text && !attachments.length && msg.link?.type === 'FORWARD') attachments.push('FORWARD');
     if (!text && !attachments.length) return;
+    const previous = cache.get(key);
+    if (live && enabled.has('editHistory') && previous && previous.text !== text &&
+        (!previous.sender || !record.sender || previous.sender === record.sender)) {
+      document.dispatchEvent(new CustomEvent('yemax:removed', {
+        detail: JSON.stringify({chat,mid,record:previous,edited:true})
+      }));
+    }
     forget(key);
     cache.set(key, record);
     retained += text.length + attachments.length * 40;
@@ -85,7 +98,7 @@
   }
 
   function receive(event) {
-    if (!enabled.has('antiDelete') || typeof event.data !== 'string') return;
+    if ((!tracking() && !seconds()) || typeof event.data !== 'string') return;
     if (!/"opcode"\s*:\s*(49|64|66|67|128|140|142)\b/.test(event.data)) return;
     try {
       const frame = JSON.parse(
@@ -100,6 +113,7 @@
       if (opcode === 49) requests?.delete(seq);
       if (!chat) return;
       if ([66, 140, 142].includes(opcode)) {
+        if(!enabled.has('antiDelete'))return;
         const ids = Array.isArray(p.messageIds) ? p.messageIds : [p.messageId ?? p.message?.id];
         for (const mid of ids) removed(chat, id(mid));
         if (opcode === 140 && id(p.fromMessageId) && id(p.toMessageId)) {
@@ -114,7 +128,7 @@
       } else if (opcode === 49 && Array.isArray(p.messages)) {
         for (const msg of p.messages) remember(chat, msg);
       } else if ([64, 67, 128].includes(opcode)) {
-        remember(chat, p.message || p);
+        remember(chat, p.message || p, true);
       }
     } catch {}
   }
@@ -138,7 +152,7 @@
           if (opcode === 1 && enabled.has('ghostOnline') && payload.interactive === true) {
             data = data.replace(/"interactive"\s*:\s*true/, '"interactive":false');
           }
-          if (opcode === 49 && enabled.has('antiDelete')) {
+          if (opcode === 49 && (tracking()||seconds())) {
             const pending = historyRequests.get(this);
             if (pending.size >= 128) pending.delete(pending.keys().next().value);
             pending.set(seq, id(payload.chatId));

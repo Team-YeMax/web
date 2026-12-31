@@ -587,3 +587,58 @@ html[data-yemax-avatar-radius]
   clip-path: none !important;
   mask: none !important;
 }
+
+html[data-ym-theme="amoled"] :is(body,#app,.history,.settingsTab,.chatsTab,.chatList,aside,main,nav,header) {
+  --background-primary:#000 !important;
+  --background-secondary:#111 !important;
+  background-color:#000 !important;
+}
+html[data-ym-theme="amoled"] .history:not(.ym-wall-host) {background-image:none !important}
+html[data-ym-theme="material"] {
+  --ym-dynamic:var(--yemax-accent,#476bd6);
+}
+@supports (color:AccentColor) {
+  html[data-ym-theme="material"] {--ym-dynamic:AccentColor}
+}
+html[data-ym-theme="material"] :is(body,#app,main,aside,nav,header,.settingsTab,.chatsTab) {
+  --yemax-accent:var(--ym-dynamic) !important;
+  --text-themed:var(--ym-dynamic) !important;
+  --background-themed:var(--ym-dynamic) !important;
+  accent-color:var(--ym-dynamic);
+  background-color:color-mix(in srgb,var(--ym-dynamic) 7%,var(--background-primary,Canvas)) !important;
+}
+html[data-ym-theme="material"] :is(.settingsTab .cell, .chatsTab .cell):hover {
+  background:color-mix(in srgb,var(--ym-dynamic) 15%,transparent) !important;
+  border-radius:20px;
+}
+.ym-wall-static {position:relative !important}
+.ym-wall-host {isolation:isolate;background-image:none !important}
+.ym-wall {position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:-1}
+.ym-wall .ym-paper {position:absolute;background:center/cover no-repeat}
+[data-ym-hide-all],[data-ym-hide-setting],[data-ym-phone-hidden],
+html[data-ym-desktop~="digital"] [data-ym-digital],
+html[data-ym-desktop~="counts"] :is(nav,[role="navigation"]) :is(.counter,.badge,.unreadCounter,[data-testid="counter"]),
+html[data-ym-desktop~="stories"] :is(.stories,.storiesList,.storiesContainer,.storiesPanel,[data-testid="stories"],[aria-label="Истории"]),
+html[data-ym-desktop~="recommend"] :is(.recommendedChannels,.channelRecommendations,.recommendationsChannels,[data-testid="recommended-channels"],[aria-label="Рекомендации каналов"]) {
+  display:none !important;
+}
+[data-ym-heading="center"] {text-align:center !important;flex:1}
+.ym-digital-link {background:none;border:0;color:inherit;width:100%;text-align:left;padding:16px;font:inherit;cursor:pointer}
+.ym-channel-id {display:block;font:400 13px/18px var(--yemax-font,sans-serif);color:var(--text-secondary,#888);user-select:text}
+[data-ym-online] {position:relative}
+[data-ym-online]::after,
+html[data-ym-desktop~="voice"] .history :is(.voiceMessage,.voice,.audioMessage,[data-type="VOICE"]):is(.unplayed,.unread,[data-played="false"],[data-listened="false"])::after {
+  content:"";
+  display:inline-block;
+  width:9px;
+  height:9px;
+  border-radius:50%;
+  background:var(--yemax-accent,#007aff);
+}
+[data-ym-online]::after {position:absolute;bottom:2%;right:2%;border:2px solid var(--background-primary,Canvas);background:#28c46c;z-index:2}
+html[data-ym-stickers] .history :is(.sticker,.stickerMessage,[data-type="STICKER"],[data-testid="sticker"]):not(:is(.sticker,.stickerMessage,[data-type="STICKER"]) *) {
+  zoom:var(--ym-sticker-scale);
+  border-radius:var(--ym-sticker-radius) !important;
+  overflow:hidden;
+}
+[data-ym-edited] {font-size:15px}

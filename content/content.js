@@ -101,6 +101,7 @@
     fontFile: '',
     avatarRadius: 50,
     snowEffect: false,
+    editHistory: false,
     antiDelete: false,
     deletedOpacity: 0.55,
   });
@@ -266,6 +267,7 @@
     settings.fontCustom = sanitizeFontFamily(source.fontCustom);
     settings.fontFile = typeof source.fontFile === 'string' ? source.fontFile.slice(0, 255) : '';
     settings.snowEffect = normalizeBoolean(source.snowEffect, DEFAULTS.snowEffect);
+    settings.editHistory = source.editHistory === true;
     settings.antiDelete = normalizeBoolean(source.antiDelete, DEFAULTS.antiDelete);
     for (const key of Object.keys(ghostOptions)) settings[key] = source[key] === true;
     settings.deletedOpacity = normalizeDeletedOpacity(source.deletedOpacity);
@@ -2173,6 +2175,15 @@
       .screen .close {left:10px;right:auto;color:var(--ym-text)}
       .screen .scroll {padding:4px 14px 24px}
       .screen .column {max-width:560px}
+      .ym-options select {max-width:54%;padding:8px;border:0;border-radius:10px;font:inherit;color:var(--ym-text);background:var(--ym-field)}
+      .ym-options input[type=range],[data-archive-limit] input {width:40%;accent-color:var(--yemax-accent)}
+      .ym-options output,[data-archive-limit] output {font-size:13px;color:var(--ym-muted)}
+      .ym-options .link-row .row-title {color:var(--yemax-accent)}
+      .ym-preview {isolation:isolate;overflow:hidden;position:relative;margin:0 12px;border-radius:16px;background:var(--ym-page);display:grid;gap:16px;padding:24px 12px}
+      .ym-preview .ym-paper {position:absolute;background:center/cover;z-index:-1}
+      .ym-preview span {background:var(--ym-card);padding:10px 14px;justify-self:start;border-radius:18px 18px 18px 4px}
+      .ym-preview span:last-child {justify-self:end;background:var(--yemax-accent);color:white;border-radius:18px 18px 4px 18px}
+      .ym-sticker-preview {display:grid;place-items:center;background:var(--ym-field);width:1.25em;height:1.25em;margin:14px auto}
       .log-view {margin:0;padding:16px;max-height:42vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.7 monospace;user-select:text}
       .brand {display:grid;justify-items:center;gap:6px;padding:2px 0 8px}
       .brand img {width:76px;height:76px;border-radius:20px;margin-bottom:5px}
@@ -2687,8 +2698,9 @@
               </label>
               <div data-keys hidden></div>
             </section>
-            <div class="section-header"><h2 class="section-title">Антиудаление</h2></div>
-            <section class="card privacy-card" aria-label="Антиудаление">
+            <div class="section-header"><h2 class="section-title">Удаления и правки</h2></div>
+            <section class="card privacy-card" aria-label="Удаления и правки">
+              ${privacySwitch('editHistory','Сохранять историю правок')}
               ${privacySwitch('antiDelete', 'Сохранять удалённые сообщения')}
               <div class="deleted-control">
                 <div class="deleted-control-head">
@@ -2698,6 +2710,7 @@
                 <input class="deleted-slider" id="deleted-opacity" type="range" min="10" max="100" step="5" data-yemenyu-deleted-opacity>
                 <div class="yemax-deleted-bubble preview">Удалённое сообщение <span class="yemax-deleted-mark">${DELETED_TRASH_SVG}</span></div>
               </div>
+              <div data-archive-limit></div>
               <details class="archive">
                 <summary>Архив <span data-yemenyu-deleted-count></span></summary>
                 <div class="archive-list"></div>
@@ -2706,7 +2719,7 @@
               <button type="button" data-yemenyu-deleted-clear>Очистить базу сообщений</button>
               <div role="status" data-yemenyu-deleted-status></div>
             </section>
-            <p class="dock-help">На этом устройстве сохраняются текст и тип вложения, если MAX передал сообщение до удаления. Отключение сохраняет архив.</p>
+            <p class="dock-help">В архив попадают текст и тип вложения, полученные до правки или удаления. Когда архив заполнится, новые записи заменят самые старые.</p>
             <div class="section-header"><h2 class="section-title">Призрак</h2></div>
             <section class="card privacy-card" aria-label="Призрак">
               ${Object.entries(ghostOptions)
@@ -3177,6 +3190,7 @@
     recordLog('Изменение настройки: ' + key);
     if (
       ![
+        'editHistory',
         'antiDelete',
         ...Object.keys(ghostOptions),
         'antiAnalytics',
@@ -4353,6 +4367,7 @@
   function annotateBadges() {
     syncDeletedGhostsForCurrentChat();
     renderProfileDetails();
+    globalThis.ymDesktop?.sync();
     if (!badgeDirectoryLoaded || !hasBadges) {
       return;
     }
@@ -4463,7 +4478,7 @@
       if (document.hidden) return;
       badgeObserver.observe(document, {
         childList: true, subtree: true, characterData: true,
-        attributes: true, attributeFilter: ['src']
+        attributes: true, attributeFilter: ['src','data-online','data-timestamp','data-count','datetime']
       });
       scheduleBadgeAnnotation();
       refreshDirectory();
@@ -4635,7 +4650,6 @@
   document.addEventListener(
     'yemax:removed',
     (event) => {
-      if (!settings.antiDelete) return;
       let data;
       try {
         data = JSON.parse(event.detail);
@@ -4643,6 +4657,7 @@
         return;
       }
       if (!/^-?\d{1,20}$/.test(data?.chat) || !/^\d{1,20}$/.test(data.mid)) return;
+      if (data.edited ? !settings.editHistory : !settings.antiDelete) return;
       const { chat, mid } = data;
       const snapshot = data.record || visibleSnapshot(mid, chat);
       if (!snapshot) return;
@@ -4656,13 +4671,15 @@
       if (!body) return;
       const now = Date.now();
       const record = {
-        mid,
+        mid: data.edited ? mid + ':' + now + ':' + crypto.randomUUID() : mid,
+        edited: !!data.edited,
+        originalId: mid,
         body,
         deletedAt: now,
         sender: /^\d{1,20}$/.test(snapshot.sender) ? snapshot.sender : '',
         time: Number.isSafeInteger(snapshot.time) && snapshot.time > 1e12 ? snapshot.time : now,
       };
-      archive('put', { chat, record }).catch(() => showToast('Не удалось сохранить удалённое сообщение'));
+      archive('put', { chat, record, limit:globalThis.ymDesktop?.limit() }).catch(() => showToast('Не удалось сохранить удалённое сообщение'));
     },
     true
   );
@@ -4679,9 +4696,9 @@
     text.textContent = record.body;
     const meta = document.createElement('div');
     meta.className = 'yemax-deleted-time';
-    const sent = new Date(record.time);
+    const sent = new Date(record.edited ? record.deletedAt : record.time);
     meta.append(
-      makeDeletedMark(),
+      record.edited ? 'До правки · ' : makeDeletedMark(),
       sent.toLocaleString('ru-RU', {
         ...(inArchive ? { day: '2-digit', month: '2-digit', year: 'numeric' } : {}),
         hour: '2-digit',
@@ -4767,7 +4784,7 @@
   }
 
   function applyAntiDeleteControl() {
-    const active = ['antiDelete', ...Object.keys(ghostOptions)].filter((key) => settings[key]);
+    const active = ['editHistory', 'antiDelete', ...Object.keys(ghostOptions)].filter((key) => settings[key]);
     document.documentElement?.setAttribute('data-yemax-privacy', active.join(' '));
     document.dispatchEvent(new Event('yemax:privacy'));
     if (settings.antiDelete) syncDeletedGhostsForCurrentChat();
@@ -4794,7 +4811,7 @@
       const rows = await archive('page', { offset });
       if (panelShadow !== panel || render !== archiveRender) return;
       list.replaceChildren(...rows.map((row) => deletedBubble(row, true)));
-      if (!rows.length) list.textContent = 'Нет удалённых сообщений';
+      if (!rows.length) list.textContent = 'Архив пуст';
       panel.querySelector('.archive-prev').disabled = offset === 0;
       more.disabled = offset + rows.length >= count;
       list.scrollTop = 0;
@@ -4806,7 +4823,7 @@
   async function onDeletedClearClick() {
     if (
       !panelShadow ||
-      !window.confirm('Очистить архив удалённых сообщений этого аккаунта на устройстве? Действие необратимо.')
+      !window.confirm('Очистить архив удалений и правок этого аккаунта на устройстве? Действие необратимо.')
     )
       return;
     const status = panelShadow.querySelector('[data-yemenyu-deleted-status]');
@@ -5208,6 +5225,7 @@
     finishAccentDrag?.();
     closeSupportSheet();
     const closingPanel = panelShadow;
+    globalThis.ymDesktop?.close();
     globalThis.yeAddons?.close();
     panelHost.remove();
     panelHost = null;
@@ -5265,6 +5283,7 @@
 
     const closeButton = panelShadow.querySelector('[data-yemenyu-close]');
     bindCategories(panelShadow);
+    globalThis.ymDesktop?.bind(panelShadow);
     bindLogs(panelShadow);
     recordLog('Открыто Йеменю');
     panelShadow.querySelectorAll('input[data-setting]').forEach((input) => {
@@ -5466,6 +5485,12 @@
   document.addEventListener('yemenyu:open-profile-result', onProfileLookupResult);
   chrome.runtime.onMessage.addListener((message) => {
     if (message.type === 'yemax:toggle-panel') togglePanel(null);
+  });
+  globalThis.ymDesktop?.start({
+    owner:()=>getUserIdSync()||badgeViewerId,
+    name:()=>badgeDirectory.get(getUserIdSync()||badgeViewerId)?.displayName,
+    chat:getCurrentChatKey,folder:getFolderItemTitle,toast:showToast,archive,
+    open:()=>{openPanel(null);panelShadow.querySelector('[data-category="chats"]').click()}
   });
   startDockObserver();
   loadSettings();

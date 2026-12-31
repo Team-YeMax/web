@@ -29,10 +29,10 @@
     return connection;
   }
 
-  async function run({ action, owner, chat, record, offset }) {
+  async function run({ action, owner, chat, record, offset, limit }) {
     if (!/^\d{1,20}$/.test(owner)) throw new Error('Missing account');
     if (['put', 'chat'].includes(action) && !/^-?\d{1,20}$/.test(chat)) throw new Error('Invalid chat');
-    const write = action === 'put' || action === 'clear';
+    const write = action === 'put' || action === 'clear' || action === 'trim';
     const db = await database();
     const result = await new Promise((resolve, reject) => {
       const tx = db.transaction('messages', write ? 'readwrite' : 'readonly');
@@ -42,8 +42,19 @@
       let value;
       tx.oncomplete = () => resolve(value);
       tx.onabort = () => reject(tx.error);
-      if (action === 'put') {
-        store.put({ ...record, owner, chat });
+      if (action === 'put' || action === 'trim') {
+        if (action === 'put') store.put({ ...record, owner, chat });
+        const cap = Math.max(3000, Math.min(10000, Math.round(Number(limit)) || 10000));
+        index.count(range).onsuccess = event => {
+          let excess = event.target.result - cap;
+          if (excess <= 0) return;
+          index.openCursor(range).onsuccess = e => {
+            const cursor = e.target.result;
+            if (!cursor) return;
+            cursor.delete();
+            if (--excess > 0) cursor.continue();
+          };
+        };
       } else if (action === 'count') {
         index.count(range).onsuccess = (event) => {
           value = event.target.result;
@@ -53,7 +64,7 @@
       } else if (action === 'chat') {
         const query = IDBKeyRange.bound([owner, chat, 0], [owner, chat, Number.MAX_SAFE_INTEGER]);
         store.index('byChat').getAll(query).onsuccess = (event) => {
-          value = event.target.result;
+          value = event.target.result.filter(row=>!row.edited);
         };
       } else if (action === 'page') {
         value = [];

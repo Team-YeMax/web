@@ -1,3 +1,4 @@
+importScripts('content/desktop-worker.js');
 importScripts('archive.js');
 importScripts('content/banner-worker.js');
 importScripts('content/addons/host.js');

@@ -263,6 +263,52 @@
       return canvas.toDataURL();
     } finally { URL.revokeObjectURL(url); }
   }
+  async function iconify(file){
+    check(file.size<=24*1024*1024);
+    const collection=JSON.parse(await file.text());
+    check(typeof collection.prefix==='string'&&collection.icons&&typeof collection.icons==='object');
+    const name=collection.info?.name||collection.prefix;
+    check(typeof name==='string'&&name.trim()&&name.length<=64);
+    const files=new Map(),encoder=new TextEncoder();
+    const allowed=new Set();
+    for(const key of Object.keys(icons))for(const base of candidates(key)){
+      for(const suffix of ['','_linear','_outline','_regular','_line','_bold','_fill'])allowed.add(base+suffix);
+    }
+    const aliases=collection.aliases||{};
+    for(const original of [...Object.keys(collection.icons),...Object.keys(aliases)]){
+      const key=norm(original);
+      if(!allowed.has(key))continue;
+      let id=original;
+      const chain=[];
+      while(Object.hasOwn(aliases,id)){
+        check(chain.length<12);
+        chain.unshift(aliases[id]);
+        id=aliases[id].parent;
+      }
+      check(Object.hasOwn(collection.icons,id));
+      const glyph=collection.icons[id];
+      let body=glyph.body;
+      check(typeof body==='string'&&body.length<=120000);
+      const box={left:0,top:0,width:16,height:16};
+      for(const part of [collection,glyph,...chain]){
+        for(const k of Object.keys(box))if(part[k]!==undefined){
+          check(Number.isFinite(part[k])&&Math.abs(part[k])<=65536);
+          box[k]=part[k];
+        }
+        const {left,top,width,height}=box;
+        const turns=part.rotate??0;
+        check(width>0&&height>0&&Number.isInteger(turns));
+        if(part.hFlip||part.vFlip||turns){
+          const x=left+width/2,y=top+height/2;
+          body='<g transform="translate('+x+' '+y+') rotate('+(turns%4)*90+') scale('+(part.hFlip?-1:1)+' '+(part.vFlip?-1:1)+') translate('+(-x)+' '+(-y)+')">'+body+'</g>';
+          if(turns%2)Object.assign(box,{left:x-height/2,top:y-width/2,width:height,height:width});
+        }
+      }
+      const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+Object.values(box).join(' ')+'">'+body+'</svg>';
+      files.set(key,[encoder.encode(svg),'svg']);
+    }
+    return makePack({name,tintable:!collection.info?.palette},files,new Map());
+  }
   async function unpack(file) {
     const entries=await readYeZip(file,true);
     const m=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(entries.get('manifest.json')));
@@ -278,6 +324,9 @@
       check(typeof target==='string' && files.has(norm(target)));
       mapping.set(norm(name),norm(target));
     }
+    return makePack(m,files,mapping);
+  }
+  async function makePack(m,files,mapping){
     const map={},images=[],index=new Map();
     for(const name of Object.keys(icons)) {
       const match=mapping.get(name)||candidates(name).flatMap(n=>['','_linear','_outline','_regular','_line','_bold','_fill'].map(s=>n+s)).find(n=>files.has(n));
@@ -293,7 +342,7 @@
     paintCategories();
     const panel=host;
     const draw=()=>{
-      panel.innerHTML='<details><summary class="row"><span class="row-title">Наборы значков</span><small></small></summary><div></div><input hidden type="file" accept=".yeicons"><button class="row link-row add"><span class="row-title">Добавить набор</span><small>.yeicons</small></button><p class="ym-addon-error" role="status"></p></details>';
+      panel.innerHTML='<details><summary class="row"><span class="row-title">Наборы значков</span><small></small></summary><div></div><input hidden type="file" accept=".yeicons,.json"><button class="row link-row add"><span class="row-title">Добавить набор</span><small>.yeicons · Iconify JSON</small></button><p class="ym-addon-error" role="status"></p></details>';
       const list=panel.querySelector('div'),input=panel.querySelector('input'),status=panel.querySelector('p');
       const save=async next=>{
         try{
@@ -341,8 +390,8 @@
         const file=input.files[0];if(!file)return;
         status.textContent='Проверка…';
         try{
-          check(/\.yeicons$/i.test(file.name));
-          const pack=await unpack(file);
+          check(/\.(yeicons|json)$/i.test(file.name));
+          const pack=await (/\.json$/i.test(file.name)?iconify(file):unpack(file));
           await save({...prefs,packs:[...prefs.packs,pack]});
         }catch(error){status.textContent=error.message}
         input.value='';

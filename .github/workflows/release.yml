@@ -46,6 +46,7 @@ jobs:
               manifest = json.loads(package.read("manifest.json"))
               files = set(package.namelist())
               required = {manifest["background"]["service_worker"], *manifest["icons"].values()}
+              required.add("content/desktop-worker.js")
               required.update("content/addons/" + name + ".js" for name in ("engine", "host", "package", "quickjs", "runtime"))
               for group in manifest["content_scripts"]:
                   required.update(group.get("js", []), group.get("css", []))

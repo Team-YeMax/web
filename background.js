@@ -250,14 +250,16 @@ async function fetchBadges(force) {
         throw new Error(`HTTP ${response.status}`);
       }
       const text = await response.text();
+      const badges = parseBadges(text);
+      if (!Object.keys(badges).length && text.trim()) throw Error('Invalid badge list');
       const next = {
         ok: true,
-        badges: parseBadges(text),
+        badges,
         fetchedAt: Date.now(),
       };
       try {
         await chrome.storage.local.set({ [BADGES_STORAGE_KEY]: next });
-      } catch (error) {}
+      } catch (error) { console.warn('[YeMax] Badge cache write failed',error); }
       return next;
     } catch (error) {
       if (previous && previous.badges) {

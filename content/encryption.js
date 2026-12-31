@@ -178,7 +178,6 @@
     for (const root of [document.documentElement, document.body]) {
       theme.observe(root, {attributes:true, attributeFilter:['class','style','data-theme']});
     }
-    syncColor();
     function align() {
       syncColor();
       const base = host.getBoundingClientRect();
@@ -194,6 +193,8 @@
     for (const node of [host, slot, el]) observer.observe(node);
     releaseLayout = () => {
       observer.disconnect();
+      theme.disconnect();
+      attach = null;
       if (anchor) host.classList.remove('ym-lock-anchor');
       slot.removeAttribute('data-ym-inset');
       slot.style.removeProperty('--ym-start');

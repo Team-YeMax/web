@@ -138,13 +138,22 @@
       return '';
     }
   })();
+  const SUPPORTER_PRELOAD = (() => {
+    if (!SUPPORTER_IMAGE_URL || typeof Image !== 'function') {
+      return null;
+    }
+    const image = new Image();
+    image.src = SUPPORTER_IMAGE_URL;
+    image.decode?.().catch(() => {});
+    return image;
+  })();
   const AD_RULES = globalThis.YEMENYU_AD_RULES || { selectors: [] };
 
   const settings = { ...DEFAULTS };
   const normalizeBoolean = (value, fallback) => (typeof value === 'boolean' ? value : fallback);
 
   let dockObserver = null;
-  let dockTimer = 0;
+  let dockFrame = 0;
   let adObserver = null;
   let adSweepTimer = 0;
   let panelHost = null;
@@ -658,38 +667,57 @@
     syncScreenBounds();
   }
 
+  function syncNavigation(){
+    applyFolderVisibility();
+    globalThis.ymDesktop?.syncSettingsLinks?.();
+    ensureDockButton();
+  }
+
   function scheduleEnsureDockButton() {
-    if (!window.document || document.hidden || dockTimer) {
-      return;
+    if (!window.document || document.hidden || dockFrame) return;
+    dockFrame=requestAnimationFrame(()=>{
+      dockFrame=0;
+      if(!document.hidden)syncNavigation();
+    });
+  }
+
+  function onNavigationChange(records){
+    if(!window.document||document.hidden)return;
+    const roots='nav,[role="navigation"],.folders,.tabs,[role="tablist"],.settingsTab,aside,[role="complementary"],#aside-header-title';
+    for(const record of records){
+      const target=record.target.nodeType===1?record.target:record.target.parentElement;
+      if(target?.closest('.history,.yemax-profile-details'))continue;
+      if(target?.closest('nav,[role="navigation"],.folders,.tabs,[role="tablist"],.settingsTab')||
+          (location.pathname.startsWith('/:settings')&&target?.closest('aside,[role="complementary"]'))||
+          [...record.addedNodes].some(node=>node.nodeType===1&&(node.matches(roots)||node.querySelector(roots)))){
+        syncNavigation();
+        if(!document.getElementById(BTN_ID))scheduleEnsureDockButton();
+        return;
+      }
     }
-    dockTimer = window.setTimeout(() => {
-      dockTimer = 0;
-      ensureDockButton();
-      applyFolderVisibility();
-    }, 60);
   }
 
   function startDockObserver() {
     if (dockObserver || !document.documentElement) {
       return;
     }
-    dockObserver = new MutationObserver(scheduleEnsureDockButton);
+    dockObserver = new MutationObserver(onNavigationChange);
     window.addEventListener('resize', scheduleEnsureDockButton);
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         dockObserver.disconnect();
-        window.clearTimeout(dockTimer);
-        dockTimer = 0;
+        cancelAnimationFrame(dockFrame);
+        dockFrame = 0;
         stopAdObserver();
         if (archiveKey) resetDeletedView();
         return;
       }
-      dockObserver.observe(document.documentElement, { childList: true, subtree: true });
+      dockObserver.observe(document.documentElement, { childList: true, subtree: true, characterData:true });
       scheduleEnsureDockButton();
       applyNoAds();
     });
-    dockObserver.observe(document.documentElement, { childList: true, subtree: true });
-    ensureDockButton();
+    dockObserver.observe(document.documentElement, { childList: true, subtree: true, characterData:true });
+    syncNavigation();
   }
 
   function collectAdElements() {
@@ -803,35 +831,39 @@
     return clone.textContent || '';
   }
 
+
   function applyFolderVisibility() {
     const root = document.documentElement;
-    if (!root) {
-      return;
-    }
+    if (!root) return;
     root.classList.toggle(HIDE_SFERUM_FOLDER_CLASS, settings.hideSferumFolder);
-    const items = [...document.querySelectorAll('.folders .item')];
-    let hiddenActive = false;
-    for (const item of items) {
-      const target = item.closest('[role="listitem"]') || item;
-      const title = normalizeFolderTitle(getFolderItemTitle(item));
-      if (settings.hideSferumFolder && title === 'сферум') {
-        if (item.querySelector('button.button--active')) {
-          hiddenActive = true;
-        }
-        if (target.getAttribute(HIDDEN_FOLDER_ATTR) !== 'sferum') {
-          target.setAttribute(HIDDEN_FOLDER_ATTR, 'sferum');
-        }
-      } else if (target.hasAttribute(HIDDEN_FOLDER_ATTR)) {
-        target.removeAttribute(HIDDEN_FOLDER_ATTR);
+    const old = new Set(document.querySelectorAll('[' + HIDDEN_FOLDER_ATTR + ']'));
+    if (settings.hideSferumFolder) {
+      const selector = '.folders .item, [role="tab"], .tabs .tab, .tabs .item, .tabs button, .tabs [role="button"], .folders button, .folders .tab, [role="tablist"] button, .tab, .folder, .folderTab, [id$="-folder-title"], [class*="folder" i] [role="button"], [class*="tabs" i] button';
+      const controls = new Set();
+      for (const node of document.querySelectorAll(selector)) {
+        const control = node.closest('.folders .item, [role="tab"], .tabs .item, .tab') || node.closest('button, [role="button"], .tab, .folderTab, .folder') || node;
+        controls.add(control);
+      }
+      const names = new Map();
+      for (const control of controls) {
+        const name = normalizeFolderTitle(getFolderItemTitle(control) || control.textContent || control.getAttribute('aria-label'))
+          .replace(/^[^а-яa-z0-9]+/u,'').replace(/\s*\(?[0-9]+\+?\)?$/, '').trim();
+        if (name === 'сферум' || name === 'все') names.set(control,name);
+      }
+      const button = item => item.matches('button,[role="button"],[role="tab"]') ? item : item.querySelector('button,[role="button"]') || item;
+      for (const [item,name] of names) {
+        if (name !== 'сферум') continue;
+        const group = item.closest('.folders,[role="tablist"],.tabs,[class*="folders" i],[class*="tabs" i]') || item.parentElement;
+        const all = [...names.keys()].find(other => names.get(other)==='все' && group?.contains(other));
+        if (!all && !item.closest('.folders,[class*="folder" i],.tabs,[role="tablist"]') && !item.matches('[role="tab"]')) continue;
+        const wrapper = item.closest('[role="listitem"]');
+        const target = wrapper && !wrapper.contains(group) && !(all && wrapper.contains(all)) ? wrapper : item;
+        if (!old.delete(target)) target.setAttribute(HIDDEN_FOLDER_ATTR, 'sferum');
+        const active = '.button--active,.active,.tab--active,[aria-selected="true"],[aria-current="page"]';
+        if (all && (item.matches(active) || button(item).matches(active)) && !button(all).matches(active)) button(all).click();
       }
     }
-    if (hiddenActive) {
-      const allItem = items.find((item) => normalizeFolderTitle(getFolderItemTitle(item)) === 'все');
-      const allButton = allItem && allItem.querySelector('button');
-      if (allButton && !allButton.classList.contains('button--active')) {
-        allButton.click();
-      }
-    }
+    for (const target of old) target.removeAttribute(HIDDEN_FOLDER_ATTR);
   }
 
   function applyAll() {
@@ -875,18 +907,10 @@
   const ICONS = {
     palette:
       '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-1.8 0-.5-.2-.9-.5-1.2-.3-.4-.5-.8-.5-1.3 0-1 .8-1.7 1.8-1.7H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="7.5" cy="11.5" r="1.2" fill="currentColor"/><circle cx="10" cy="8" r="1.2" fill="currentColor"/><circle cx="14.5" cy="8" r="1.2" fill="currentColor"/><circle cx="17" cy="11" r="1.2" fill="currentColor"/></svg>',
-    check:
-      '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    telegram:
-      '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" aria-hidden="true"><path d="M21 4 3 11l5.2 2 2 5.8 3.2-4.1L18.5 18 21 4Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.2 13l10.3-7.2-7.3 8.4" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
-    github:
-      '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" aria-hidden="true"><path d="M8 8 4 12l4 4M16 8l4 4-4 4M13.5 5l-3 14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     refresh:
       '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.8-3.5L4 9M4 5v4h4M4 13a8 8 0 0 0 14.8 3.5L20 15M20 19v-4h-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     chevron:
       '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    heart:
-      '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.7-9.1C.8 8.4 2.7 5 6.1 5c2 0 3.3 1.1 4.2 2.3h3.4C14.6 6.1 15.9 5 17.9 5c3.4 0 5.3 3.4 3.8 6.9C19.5 16.4 12 21 12 21Z" fill="currentColor"/></svg>',
     copy: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="3" stroke="currentColor" stroke-width="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     coins:
       '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3" stroke="currentColor" stroke-width="2"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6" stroke="currentColor" stroke-width="2"/></svg>',
@@ -4123,6 +4147,7 @@
     img.src = SUPPORTER_IMAGE_URL;
     img.alt = '';
     img.draggable = false;
+    img.decoding = 'sync';
     badge.appendChild(img);
     return badge;
   }
@@ -4360,7 +4385,7 @@
         if (head) profiles.set(head,owner);
       }
     }
-    globalThis.syncYeMaxBanners?.(profiles, scheduleBadgeAnnotation);
+    globalThis.syncYeMaxBanners?.(profiles, renderProfileDetails);
     stale.forEach((element) => element.remove());
   }
 
@@ -4383,6 +4408,61 @@
     }
   }
 
+  function annotateMutatedBadges(records) {
+    if (!window.document || document.hidden || !badgeDirectoryLoaded || !hasBadges) {
+      return;
+    }
+    const names = new Set();
+    const authors = new Set();
+    const cells = new Set();
+    const collect = (node) => {
+      if (!node || node.nodeType !== 1 || node.classList.contains('yemax-user-badge')) {
+        return;
+      }
+      if (node.closest('.settingsTab')) {
+        const cell = node.closest(settingsProfile);
+        if (cell) {
+          const label = cell.querySelector('.body-strong');
+          if (label) cells.add(label);
+        }
+        for (const el of node.querySelectorAll(settingsProfile)) {
+          const label = el.querySelector('.body-strong');
+          if (label) cells.add(label);
+        }
+      }
+      const name = node.matches('.name') ? node : node.closest('.name');
+      if (name) names.add(name);
+      const author = node.matches('span.author') ? node : node.closest('span.author');
+      if (author) authors.add(author);
+      for (const el of node.querySelectorAll('.name')) names.add(el);
+      for (const el of node.querySelectorAll('span.author')) authors.add(el);
+    };
+    for (const record of records) {
+      const target = record.target.nodeType === 1 ? record.target : record.target.parentElement;
+      if (record.type === 'attributes') {
+        if (record.attributeName === 'src' && target) {
+          const scope = target.closest('header, .profileHeader, .settingsTab');
+          if (scope) collect(scope);
+        }
+        continue;
+      }
+      if (target && (record.type === 'characterData' || target.matches('.text, .body-strong'))) {
+        const host = target.closest('.name, span.author, .body-strong');
+        if (host) collect(host);
+      }
+      for (const node of record.addedNodes) {
+        if (node.nodeType === 1) collect(node);
+      }
+    }
+    names.forEach((name) => {
+      if (!name.closest('.settingsTab') || name.closest(settingsProfile)) {
+        annotateNameElement(name);
+      }
+    });
+    authors.forEach(annotateAuthorElement);
+    cells.forEach(annotateProfileNameElement);
+  }
+
   function scheduleBadgeAnnotation() {
     if (!window.document || document.hidden || badgeAnnotateTimer) {
       return;
@@ -4393,23 +4473,34 @@
     }, 90);
   }
 
+  function applyBadgeList(response) {
+    const cutoff = Date.now() - 30 * 86400000;
+    if (!response?.fetchedAt || response.fetchedAt <= cutoff) {
+      if (!badgesFetchedAt || badgesFetchedAt > cutoff) return;
+      response = { badges: {}, fetchedAt: 0 };
+    } else if (response.fetchedAt <= badgesFetchedAt) return;
+    if (response.badges && typeof response.badges === 'object') {
+      const timestamp = response.fetchedAt || 0;
+      badgesFetchedAt = timestamp;
+      badges = response.badges;
+      hasBadges = Object.keys(badges).length > 0;
+      for (const badge of document.querySelectorAll('.yemax-user-badge[data-yemax-badge-user]')) {
+        if (badges[badge.dataset.yemaxBadgeUser] !== badge.dataset.yemaxBadgeComponent) badge.remove();
+      }
+      annotateBadges();
+    }
+  }
+
   function requestBadges(force) {
     try {
+      if (!badgesFetchedAt) {
+        chrome.storage.local.get('yemaxBadges').then(data => applyBadgeList(data.yemaxBadges)).catch(() => {});
+      }
       chrome.runtime.sendMessage({ type: 'yemax:get-badges', force: !!force }, (response) => {
         if (chrome.runtime.lastError || !response) {
           return;
         }
-        if (response.badges && typeof response.badges === 'object') {
-          const timestamp = response.fetchedAt || 0;
-          if (timestamp && timestamp === badgesFetchedAt) return;
-          badgesFetchedAt = timestamp;
-          badges = response.badges;
-          hasBadges = Object.keys(badges).length > 0;
-          for (const badge of document.querySelectorAll('.yemax-user-badge[data-yemax-badge-user]')) {
-            if (badges[badge.dataset.yemaxBadgeUser] !== badge.dataset.yemaxBadgeComponent) badge.remove();
-          }
-          annotateBadges();
-        }
+        applyBadgeList(response);
       });
     } catch (error) {}
   }
@@ -4462,20 +4553,75 @@
     globalThis.__YEMAX_BADGES_STARTED__ = true;
     function refreshDirectory() {
       loadBadgeDirectory()
-        .then(scheduleBadgeAnnotation)
+        .then(annotateBadges)
         .catch((error) => {
           recordLog('Ошибка загрузки контактов');
           console.error('[YeMax] Failed to load contacts', error);
         });
     }
-    const badgeObserver = new MutationObserver(scheduleBadgeAnnotation);
+    document.addEventListener('click',event=>{
+      if(!settings.showBanners||!event.isTrusted)return;
+      const button=event.target.closest?.('button,[role="button"],a');
+      if(!button)return;
+      if(button.closest(settingsProfile)||(button.closest('nav,[role="navigation"]')&&
+          (button.getAttribute('aria-label')||compactText(button))==='Настройки')){
+        globalThis.prepareYeMaxBanner?.(getUserIdSync()||badgeViewerId);
+        return;
+      }
+      const header=button.closest('header,.header');
+      if(!header||!button.matches('[aria-label^="Открыть профиль"]'))return;
+      const name=header.querySelector('.titleWrapper .name,.name');
+      if(name&&!/участник|подписчик|members?\b|subscribers?\b/i.test(header.textContent)){
+        globalThis.prepareYeMaxBanner?.(resolveProfileId(header,name));
+      }
+    },true);
+    let lastPath='', imageFrame=0;
+    const imageRoots='.history, .profileHeader, header .titleWrapper, .settingsTab, .settingsTab .cell, #main-header-title, main .avatarWrapper, main .avatarImage, main .avatar';
+    function scheduleImages(records){
+      if(!window.document||document.hidden)return;
+      let changed=lastPath!==location.pathname;
+      if(!changed)for(const record of records){
+        if(record.type==='attributes'&&record.attributeName!=='src')continue;
+        const target=record.target.nodeType===1?record.target:record.target.parentElement;
+        if(target?.closest('.scrollListContent, .history[data-scale] .scrollable'))continue;
+        if(target?.closest('.profileHeader,.settingsTab .cell,header .titleWrapper')){
+          changed=true;
+          break;
+        }
+        for(const node of record.addedNodes){
+          if(node.nodeType===1&&(node.matches(imageRoots)||node.querySelector(imageRoots))){
+            changed=true;
+            break;
+          }
+        }
+        if(changed)break;
+      }
+      if(!changed)return;
+      lastPath=location.pathname;
+      if(settings.showBanners)renderProfileDetails();
+      if(imageFrame)return;
+      imageFrame=requestAnimationFrame(()=>{
+        imageFrame=0;
+        if(document.hidden)return;
+        globalThis.ymDesktop?.syncWall?.();
+      });
+    }
+    const badgeObserver = new MutationObserver(records=>{
+      scheduleImages(records);
+      annotateMutatedBadges(records);
+      scheduleBadgeAnnotation();
+    });
     function syncBadgeTimers() {
       window.clearInterval(badgeDirectoryTimer);
       window.clearInterval(badgeRefreshTimer);
       window.clearTimeout(badgeAnnotateTimer);
       badgeAnnotateTimer = 0;
       badgeObserver.disconnect();
+      cancelAnimationFrame(imageFrame);
+      imageFrame=0;
       if (document.hidden) return;
+      lastPath='';
+      scheduleImages([]);
       badgeObserver.observe(document, {
         childList: true, subtree: true, characterData: true,
         attributes: true, attributeFilter: ['src','data-online','data-timestamp','data-count','datetime']
@@ -4713,6 +4859,16 @@
   let archiveGeneration = 0;
   let archivePage = 0;
   let archiveRender = 0;
+  let archiveTimer = 0;
+  function refreshArchive(){
+    if (archiveTimer) return;
+    archiveTimer = window.setTimeout(() => {
+      archiveTimer = 0;
+      if (document.hidden) return;
+      syncDeletedGhostsForCurrentChat();
+      updateDeletedCount();
+    }, 40);
+  }
 
   function resetDeletedView() {
     archiveGeneration++;
@@ -5471,9 +5627,10 @@
         return;
       }
       if (areaName === 'local' && changes.archiveRevision) {
-        resetDeletedView();
-        syncDeletedGhostsForCurrentChat();
-        updateDeletedCount();
+        const revision = changes.archiveRevision.newValue;
+        if (revision?.owner && revision.owner !== archiveOwner()) return;
+        if (archiveKey && (!revision?.chat || (!revision.edited && revision.chat === getCurrentChatKey()))) resetDeletedView();
+        if (panelShadow || settings.antiDelete) refreshArchive();
       }
       if (areaName === 'local' && changes[UPDATE_STORAGE_KEY]) {
         updateState = changes[UPDATE_STORAGE_KEY].newValue || null;
@@ -5489,24 +5646,23 @@
   globalThis.ymDesktop?.start({
     owner:()=>getUserIdSync()||badgeViewerId,
     name:()=>badgeDirectory.get(getUserIdSync()||badgeViewerId)?.displayName,
-    chat:getCurrentChatKey,folder:getFolderItemTitle,toast:showToast,archive,
+    openDatabase:openBadgeDatabase,chat:getCurrentChatKey,folder:getFolderItemTitle,toast:showToast,archive,
     open:()=>{openPanel(null);panelShadow.querySelector('[data-category="chats"]').click()}
   });
   startDockObserver();
   loadSettings();
+  startBadgeSystem();
   if (document.readyState === 'loading') {
     document.addEventListener(
       'DOMContentLoaded',
       () => {
         ensureDockButton();
         applyAll();
-        startBadgeSystem();
       },
       { once: true }
     );
   } else {
     ensureDockButton();
     applyAll();
-    startBadgeSystem();
   }
 })();

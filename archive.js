@@ -34,6 +34,7 @@
     if (['put', 'chat'].includes(action) && !/^-?\d{1,20}$/.test(chat)) throw new Error('Invalid chat');
     const write = action === 'put' || action === 'clear' || action === 'trim';
     const db = await database();
+    let trimmed = false;
     const result = await new Promise((resolve, reject) => {
       const tx = db.transaction('messages', write ? 'readwrite' : 'readonly');
       const store = tx.objectStore('messages');
@@ -43,11 +44,19 @@
       tx.oncomplete = () => resolve(value);
       tx.onabort = () => reject(tx.error);
       if (action === 'put' || action === 'trim') {
-        if (action === 'put') store.put({ ...record, owner, chat });
+        if (action === 'put') {
+          const entry = { ...record, owner, chat };
+          if (entry.edited) {
+            entry.sentAt = entry.time;
+            delete entry.time;
+          }
+          store.put(entry);
+        }
         const cap = Math.max(3000, Math.min(10000, Math.round(Number(limit)) || 10000));
         index.count(range).onsuccess = event => {
           let excess = event.target.result - cap;
           if (excess <= 0) return;
+          trimmed = true;
           index.openCursor(range).onsuccess = e => {
             const cursor = e.target.result;
             if (!cursor) return;
@@ -81,7 +90,14 @@
         };
       }
     });
-    if (write) await chrome.storage.local.set({ archiveRevision: crypto.randomUUID() });
+    if (write) {
+      const archiveRevision = { owner, id: crypto.randomUUID() };
+      if (action === 'put' && !trimmed) {
+        archiveRevision.chat = chat;
+        archiveRevision.edited = !!record.edited;
+      }
+      await chrome.storage.local.set({ archiveRevision });
+    }
     return result;
   }
 

@@ -588,12 +588,25 @@ html[data-yemax-avatar-radius]
   mask: none !important;
 }
 
-html[data-ym-theme="amoled"] :is(body,#app,.history,.settingsTab,.chatsTab,.chatList,aside,main,nav,header) {
+html[data-ym-theme="amoled"],
+html[data-ym-theme="amoled"] :is(body,#app,.app,.history,.settingsTab,.chatsTab,.chatList,aside,main,nav,header,.folders,.sidebar,.tabbar,.contactsTab,.callsTab,.profileHeader,.chatHeader,.settings,.settingsTab .cell,.chatsTab .header,[role="dialog"],[role="menu"]) {
+  --background-content:#000 !important;
+  --background-default:#000 !important;
+  --background-primary-elevated:#000 !important;
+  --background-secondary-elevated:#101010 !important;
+  --background-surface:#000 !important;
+  --background-base:#000 !important;
+  --background-elevated:#101010 !important;
   --background-primary:#000 !important;
   --background-secondary:#111 !important;
   background-color:#000 !important;
 }
+html[data-ym-theme="amoled"] :is(aside,nav,main,.settingsTab,.chatsTab) > :is(.header,.content,.body,.wrapper,.container,.scrollList,.list,.panel),
+html[data-ym-theme="amoled"] :is(.pinnedMessage,.pinnedMessageWrapper,.chatListHeader,.chatListWrapper,.chatListContent,.chatsHeader,.tabBar,.profile,.profileInfo,.chatPanel,.chatInput,.sidebarHeader,.mainHeader,.searchHeader) {background-color:#000 !important}
 html[data-ym-theme="amoled"] .history:not(.ym-wall-host) {background-image:none !important}
+html[data-ym-theme="amoled"] .history .ym-wall-host {background-color:transparent !important}
+.aside .header:has(#aside-header-title[data-ym-heading="center"]) .stories {translate:var(--ym-story-offset,0px) 0 !important}
+.ym-wall-host > .cropped {z-index:1;background:transparent !important}
 html[data-ym-theme="material"] {
   --ym-dynamic:var(--yemax-accent,#476bd6);
 }
@@ -613,17 +626,18 @@ html[data-ym-theme="material"] :is(.settingsTab .cell, .chatsTab .cell):hover {
 }
 .ym-wall-static {position:relative !important}
 .ym-wall-host {isolation:isolate;background-image:none !important}
-.ym-wall {position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:-1}
+.ym-wall {position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+.ym-wall-host > :is(.scrollList,.scrollListWrapper,.messages,.background,.wallpaper),.ym-wall-host .scrollListContent {background:transparent !important}
+.ym-wall-host > :has(.scrollListContent),.ym-wall-host > .scrollListContent {z-index:1}
 .ym-wall .ym-paper {position:absolute;background:center/cover no-repeat}
 [data-ym-hide-all],[data-ym-hide-setting],[data-ym-phone-hidden],
-html[data-ym-desktop~="digital"] [data-ym-digital],
 html[data-ym-desktop~="counts"] :is(nav,[role="navigation"]) :is(.counter,.badge,.unreadCounter,[data-testid="counter"]),
 html[data-ym-desktop~="stories"] :is(.stories,.storiesList,.storiesContainer,.storiesPanel,[data-testid="stories"],[aria-label="Истории"]),
 html[data-ym-desktop~="recommend"] :is(.recommendedChannels,.channelRecommendations,.recommendationsChannels,[data-testid="recommended-channels"],[aria-label="Рекомендации каналов"]) {
   display:none !important;
 }
-[data-ym-heading="center"] {text-align:center !important;flex:1}
-.ym-digital-link {background:none;border:0;color:inherit;width:100%;text-align:left;padding:16px;font:inherit;cursor:pointer}
+[data-ym-heading="center"] {text-align:center !important;justify-content:center !important;flex:1}
+#aside-header-title[data-ym-heading="center"] {position:relative !important;left:var(--ym-title-offset,0px) !important;flex:none !important;width:max-content !important;white-space:nowrap;margin:0 !important}
 .ym-channel-id {display:block;font:400 13px/18px var(--yemax-font,sans-serif);color:var(--text-secondary,#888);user-select:text}
 [data-ym-online] {position:relative}
 [data-ym-online]::after,

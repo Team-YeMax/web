@@ -69,8 +69,8 @@
     const mid = id(msg?.id);
     if (!chat || !mid) return;
     const key = chat + '/' + mid;
-    if(seconds()&&Number.isSafeInteger(msg.time)){
-      document.dispatchEvent(new CustomEvent('ym-message-time',{detail:JSON.stringify([key,msg.time])}));
+    if(seconds()&&Number.isSafeInteger(Number(msg.time))){
+      document.dispatchEvent(new CustomEvent('ym-message-time',{detail:JSON.stringify([key,Number(msg.time)])}));
     }
     if(!tracking())return;
     const text = typeof msg.text === 'string' ? msg.text : '';
@@ -142,7 +142,7 @@
       historyRequests.set(this, new Map());
       this.addEventListener('message', receive, true);
     }
-    if (!enabled.size || enabled.has('')) return nativeSend.apply(this, arguments);
+    if ((!enabled.size || enabled.has('')) && !seconds()) return nativeSend.apply(this, arguments);
     if (typeof data === 'string' && /"opcode"\s*:\s*(1|49|50|65)\b/.test(data)) {
       try {
         const { opcode, cmd, payload, seq } = JSON.parse(data);

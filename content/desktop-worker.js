@@ -1,5 +1,5 @@
 (()=>{
-  async function wallpaper({owner,chat,value}){
+  async function wallpaper({owner,chat,value,inherit,includeScope}){
     if(!/^\d{1,20}$/.test(owner)||! /^(all|-?\d{1,20})$/.test(chat))throw Error();
     const db=await new Promise((ok,no)=>{
       const req=indexedDB.open('yemax-wallpapers',1);
@@ -13,10 +13,21 @@
         const tx=db.transaction('pictures',write?'readwrite':'readonly');
         const table=tx.objectStore('pictures'),key=[owner,chat];
         const req=write?(value?table.put(value,key):table.delete(key)):table.get(key);
-        tx.oncomplete=()=>ok(write?true:req.result||null);
+        let fallback,keys;
+        if(!write&&inherit&&chat!=='all')req.onsuccess=()=>{
+          if(!req.result){
+            fallback=table.get([owner,'all']);
+            if(includeScope)keys=table.getAllKeys(IDBKeyRange.bound([owner],[owner,[]]),1025);
+          }
+        };
+        tx.oncomplete=()=>{
+          if(keys&&keys.result.length<=1024){
+            ok({shared:true,picture:fallback.result||null,overrides:keys.result.map(key=>key[1])});
+          }else ok(write?true:req.result||fallback?.result||null);
+        };
         tx.onabort=()=>no(tx.error);
       });
-      if(write)await chrome.storage.local.set({wallRevision:crypto.randomUUID()});
+      if(write)await chrome.storage.local.set({wallRevision:{owner,chat,id:crypto.randomUUID()}});
       return result;
     }finally{db.close()}
   }

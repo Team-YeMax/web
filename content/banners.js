@@ -1,14 +1,56 @@
 globalThis.syncYeMaxBanners = (() => {
   const views = new Map();
+  const recent = new Map();
+  function remember(id,entry){
+    recent.delete(id);
+    recent.set(id,entry);
+    let bytes=0,images=0;
+    for(const [key,value] of [...recent].reverse()){
+      bytes+=value.url?.length||0;
+      if(value.image&&++images>3)delete value.image;
+      if(bytes>16*1024*1024||value.expires<=Date.now())recent.delete(key);
+    }
+    while(recent.size>24)recent.delete(recent.keys().next().value);
+  }
+  window.addEventListener('pagehide',()=>recent.clear());
   let stopped = false;
   function stop(){
     stopped = true;
+    recent.clear();
     for(const header of views.keys())release(header);
   }
-  async function requestBanner(id){
+  const pending=new Map();
+  function requestBanner(id,refresh){
+    const key=(refresh?'refresh:':'')+id;
+    if(!pending.has(key)){
+      pending.set(key,fetchBanner(id,refresh).then(result=>{
+        if(!stopped&&(result?.url||[404,422].includes(result?.status))){
+          const next=result.stale?0:Date.now()+Math.max(1000,result.refreshAfter||60000);
+          const entry={url:result.url,expires:result.expires||next,next};
+          if(result.url){
+            const preload=new Image();
+            preload.decoding='sync';
+            preload.src=result.url;
+            preload.decode?.().catch(()=>{});
+            entry.image=preload;
+          }
+          remember(id,entry);
+        }
+        return result;
+      }).finally(()=>pending.delete(key)));
+    }
+    return pending.get(key);
+  }
+  globalThis.prepareYeMaxBanner=value=>{
+    const id=String(value);
+    if(stopped||document.hidden||!/^[1-9]\d{0,19}$/.test(id))return;
+    if(recent.get(id)?.expires>Date.now())return;
+    requestBanner(id,false);
+  };
+  async function fetchBanner(id,refresh){
     try{
       if(!globalThis.chrome?.runtime?.id)return stop();
-      return await chrome.runtime.sendMessage({type:'yemax:banner',id});
+      return await chrome.runtime.sendMessage({type:'yemax:banner',id,refresh});
     }catch(error){
       if(/extension context invalidated/i.test(error.message))return stop();
       return {error:error.message};
@@ -27,13 +69,19 @@ globalThis.syncYeMaxBanners = (() => {
     }
   });
   function mount(header,avatar,id,rescan) {
-    const image = new Image();
+    const cached=recent.get(id);
+    const image=cached?.image&&cached.expires>Date.now()?cached.image:new Image();
+    if(cached)delete cached.image;
     image.className = 'ym-banner';
     image.alt = '';
     image.setAttribute('aria-hidden','true');
-    image.decoding = 'async';
+    image.decoding = 'sync';
     let visible = false, disposed = false, loading = false, next = 0, timer, url, expires = 0;
-    let frame = 0, failures = 0;
+    if(cached&&cached.expires>Date.now()){
+      ({url,expires,next}=cached);
+      remember(id,cached);
+    }
+    let stale = false, frame = 0, failures = 0;
     function scheduleLayout() {
       if (!disposed && !frame && image.isConnected) frame = requestAnimationFrame(() => {
         frame = 0;
@@ -124,7 +172,13 @@ globalThis.syncYeMaxBanners = (() => {
       frame = 0;
       clearBar();
       image.remove();
-      image.removeAttribute('src');
+      const entry=recent.get(id);
+      if(disposed&&entry?.url&&entry.url===image.getAttribute('src')&&entry.expires>Date.now()){
+        image.removeAttribute('style');
+        image.hidden=false;
+        entry.image=image;
+        remember(id,entry);
+      }else image.removeAttribute('src');
       header.classList.remove('ym-banner-static','ym-banner-host');
     }
     function refresh() {
@@ -132,6 +186,7 @@ globalThis.syncYeMaxBanners = (() => {
       if (disposed) return;
       if (!header.isConnected) return release(header);
       if (document.hidden) {
+        stale = false;
         if (url) next = 0;
         url = null;
         return hide();
@@ -142,7 +197,7 @@ globalThis.syncYeMaxBanners = (() => {
         if (getComputedStyle(header).position === 'static') header.classList.add('ym-banner-static');
         header.classList.add('ym-banner-host');
         layout();
-        image.src = url;
+        if(!image.hasAttribute('src'))image.src = url;
         header.append(image);
       }
       if (loading || next === Infinity) return;
@@ -151,10 +206,11 @@ globalThis.syncYeMaxBanners = (() => {
         return;
       }
       loading = true;
-      requestBanner(id).then(result => {
+      requestBanner(id,stale).then(result => {
         if (disposed) return;
         loading = false;
-        if (document.hidden) return;
+        stale = !!result?.stale;
+        if (document.hidden) { next = 0; stale = false; return; }
         if (!result?.url && ![404,422].includes(result?.status)) {
           if (!failures) globalThis.yeLog?.('Ошибка загрузки баннера');
           if (!failures) console.warn('[YeMax] Banner unavailable:',result?.error || result?.status || 'worker unavailable');
@@ -162,20 +218,20 @@ globalThis.syncYeMaxBanners = (() => {
           return refresh();
         }
         failures = 0;
-        next = Date.now()+Math.max(1000,result.refreshAfter||60000);
+        next = stale ? 0 : Date.now()+Math.max(1000,result.refreshAfter||60000);
         expires = result.expires || next;
         if (url !== result?.url) hide();
         url = result?.url;
         refresh();
       });
     }
-    image.onerror = () => { if (!disposed && image.hasAttribute('src')) { url = null; hide(); } };
+    image.onerror = () => { if (!disposed && image.hasAttribute('src')) { recent.delete(id); url = null; hide(); } };
     const identity = () => [header.querySelector('.titleWrapper .name')?.textContent,
       avatar.getAttribute('src'), avatar.querySelector('img')?.getAttribute('src')].join('|');
-    const initial = identity();
+    let initial = identity();
     const changes = new MutationObserver(() => {
       if (!disposed && (!header.contains(avatar) || identity() !== initial)) {
-        release(header);
+        initial=identity();
         rescan();
       } else if (!disposed && url && visible && !document.hidden && !image.isConnected) {
         refresh();
@@ -183,7 +239,8 @@ globalThis.syncYeMaxBanners = (() => {
     });
     changes.observe(header,{subtree:true,characterData:true,childList:true,attributes:true,attributeFilter:['src']});
     const observer = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
+      if(disposed)return;
+      visible = entry.isIntersecting||!!url;
       refresh();
     });
     observer.observe(header);
@@ -193,7 +250,11 @@ globalThis.syncYeMaxBanners = (() => {
     resize.observe(avatar);
     document.addEventListener('visibilitychange',refresh);
     header.addEventListener('scroll',scheduleLayout);
-    return {avatar,id,dispose() {
+    if(!document.hidden&&(url||header.getClientRects().length)){
+      visible=true;
+      refresh();
+    }
+    return {avatar,id,scheduleLayout,dispose() {
       disposed = true;
       url = null;
       image.onerror = null;
@@ -219,7 +280,7 @@ globalThis.syncYeMaxBanners = (() => {
         continue;
       }
       const old = views.get(header);
-      if (old?.id === id && old.avatar === avatar) continue;
+      if (old?.id === id && old.avatar === avatar) { old.scheduleLayout(); continue; }
       release(header);
       if (!views.size) detached.observe(document,{subtree:true,childList:true});
       views.set(header,mount(header,avatar,id,rescan));

@@ -65,14 +65,16 @@
       };
     });
   }
-  async function banner(id) {
+  async function banner(id,refresh) {
     const {entry,blob} = await cached(id).catch(()=>({}));
     const age = entry ? Date.now()-entry.time : Infinity;
-    if (blob && age < hour) return {url:await dataURL(blob),expires:entry.time+maxAge,refreshAfter:hour-age};
+    if (blob && (age < hour || !refresh)) {
+      return {url:await dataURL(blob),expires:entry.time+maxAge,refreshAfter:hour-age,stale:age>=hour};
+    }
     if (entry?.size===0 && age < missingAge) return {status:404,refreshAfter:missingAge-age};
     const result = await load(id).catch(error=>({error:error.message}));
     if (result.blob || result.status===404 || result.status===422) {
-      await maintain(id,result.blob).catch(()=>{});
+      await maintain(id,result.blob).catch(error=>console.warn('[YeMax] Banner cache write failed',error));
       if (result.blob) return {url:await dataURL(result.blob),expires:Date.now()+maxAge,refreshAfter:hour};
       return {status:result.status,refreshAfter:missingAge};
     }
@@ -166,8 +168,10 @@
     if (message?.type !== 'yemax:banner' || !sender.url?.startsWith('https://web.max.ru/')) return false;
     const id = message.id;
     if (typeof id !== 'string' || !/^[1-9]\d{0,19}$/.test(id) || BigInt(id) > 18446744073709551615n) return false;
-    if (!pending.has(id)) pending.set(id,banner(id).catch(error => ({error:error.name+': '+error.message})).finally(() => pending.delete(id)));
-    pending.get(id).then(reply);
+    const refresh = message.refresh === true;
+    const key = refresh ? 'refresh:'+id : id;
+    if (!pending.has(key)) pending.set(key,banner(id,refresh).catch(error => ({error:error.name+': '+error.message})).finally(() => pending.delete(key)));
+    pending.get(key).then(reply);
     return true;
   });
 })();
